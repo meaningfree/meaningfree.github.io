@@ -17,6 +17,7 @@
 | `logic/index.html` | <https://meaningfree.github.io/logic/> |
 | `mine/index.html` | <https://meaningfree.github.io/mine/> |
 | `slide/index.html` | <https://meaningfree.github.io/slide/> |
+| `solitaire/index.html` | <https://meaningfree.github.io/solitaire/> |
 
 ## むげんワードル
 
@@ -245,6 +246,25 @@ python3 tools/make-mine.py mine/index.html
 
 ```sh
 python3 tools/make-slide.py slide/index.html
+```
+
+## ソリティア
+
+トランプのひとりあそび（クロンダイク）。マークごとにAからKまで積みあげる。
+
+- 1枚めくり / 3枚めくり。山札は何度でもめくり直せる
+- 配るときに実際に解いてみて、解けた配札だけを出題
+- ドラッグでもタップでも動かせる。「もどす」は何手でも。ヒントは解ける手順をさがして次の一手を示す
+- 裏向きの札がなくなったら自動で「しあげる」。途中経過と記録は端末に保存
+
+### ファイル
+
+- `src/solitaire.html` — 生成元（Artifact 用の断片形式）
+- `solitaire/index.html` — 公開用のスタンドアロン版
+- `tools/make-solitaire.py` — 変換スクリプト
+
+```sh
+python3 tools/make-solitaire.py solitaire/index.html
 ```
 
 ## GitHub Pages
