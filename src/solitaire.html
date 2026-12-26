@@ -32,7 +32,11 @@ h1{font-family:var(--serif); font-size:clamp(17px,4.6vw,22px); letter-spacing:.0
 h1 a{color:inherit; text-decoration:none}
 .stat{font-size:13px; color:var(--on-soft); white-space:nowrap}
 .stat b{color:var(--on); font-size:16px; font-variant-numeric:tabular-nums; margin-left:4px}
-.help-btn{width:44px; height:44px; margin-right:-10px; border:0; background:none; font-weight:700; font-size:18px; padding:0}
+.help-btn{flex:none; width:44px; height:44px; border:0; background:none; font-weight:700; font-size:18px; padding:0; display:grid; place-items:center}
+#btnHelp{margin:0 -10px 0 -14px}
+.help-btn svg{width:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.help-btn[aria-pressed="true"] .mute,.help-btn[aria-pressed="false"] .wave{display:none}
+@media (max-width:420px){header{gap:8px}#btnHelp{margin-left:-8px}h1{font-size:16px}.stat{font-size:12px}.stat b{font-size:15px; margin-left:3px}}
 
 .stage{flex:1; min-height:0; position:relative; touch-action:none; margin:0 max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left)); --w:48px}
 .slot,.card{
@@ -69,6 +73,7 @@ h1 a{color:inherit; text-decoration:none}
 .card.down.under{box-shadow:inset 0 0 0 calc(var(--w)*.055) var(--paper)}
 .card.drag{transition:none; cursor:grabbing; box-shadow:0 0 0 .75px rgba(20,30,40,.45), 0 10px 20px rgba(0,0,0,.35)}
 .hint{outline:3px solid var(--gold); outline-offset:1px}
+.hint.to{outline-style:dashed}
 .card.no::after{content:""; position:absolute; inset:0; border-radius:inherit; background:rgba(194,49,43,.22)}
 
 .msg{margin:0; min-height:30px; padding:3px 12px; text-align:center; font-size:14px; font-weight:500}
@@ -107,6 +112,7 @@ h1 a{color:inherit; text-decoration:none}
     <h1><a href="/">ソリティア</a></h1>
     <span class="stat">手数<b id="moves">0</b></span>
     <span class="stat">タイム<b id="time">0:00</b></span>
+    <button class="help-btn" id="btnSound" type="button" aria-label="効果音" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="wave" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="mute" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
     <button class="help-btn" id="btnHelp" type="button" aria-label="あそびかたと記録">？</button>
   </header>
   <main class="stage" id="stage" aria-label="ソリティアの場"></main>
@@ -139,7 +145,7 @@ h1 a{color:inherit; text-decoration:none}
       <li>あいた列に置けるのはKだけ</li>
       <li>左上の山札をタップしてめくる。なくなったら何度でも戻せる</li>
     </ul>
-    <p>札はドラッグでも、タップでも動く。タップなら置ける場所へ自動で移動。どの配札も、かならず解ける。</p>
+    <p>札はドラッグでも、タップでも動く。タップなら置ける場所へ自動で移動。どの配札にも、かならず解き方がある。ただし途中の動かし方しだいで行きづまることはあるので、そのときは「もどす」か「おなじ配札を はじめから」で。</p>
     <table>
       <thead><tr><th>記録</th><th>クリア</th><th>最短タイム</th><th>最少手数</th></tr></thead>
       <tbody id="records"></tbody>
@@ -279,9 +285,61 @@ h1 a{color:inherit; text-decoration:none}
     return path;
   }
 
+  /* ---------- 効果音（Web Audio で合成。音声ファイルなし） ---------- */
+  const SOUND_KEY = "solitaire-sound-v1";
+  let soundOn = true, ac = null, bus = null, noise = null;
+  try { soundOn = localStorage.getItem(SOUND_KEY) !== "off"; } catch {}
+  // iOS では指を離した操作の中でしか鳴らしはじめられないので、鳴らすたびに確かめる
+  function audio(){
+    if (!soundOn) return false;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    if (!ac){
+      ac = new AC();
+      bus = ac.createGain(); bus.gain.value = .5; bus.connect(ac.createDynamicsCompressor()).connect(ac.destination);
+      noise = ac.createBuffer(1, ac.sampleRate * .3, ac.sampleRate);
+      const d = noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ac.state !== "running") ac.resume().catch(() => {});
+    return true;
+  }
+  /* 札がこすれる「シュッ」 */
+  function swish(at, from, to, len, vol){
+    const t = ac.currentTime + at, src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = noise; f.type = "bandpass"; f.Q.value = .9;
+    f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + len * .35); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+    src.connect(f).connect(g).connect(bus);
+    src.start(t, Math.random() * .1, len + .02);
+  }
+  function tone(at, freq, len, vol, type){
+    const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || "triangle"; o.frequency.value = freq;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+    o.connect(g).connect(bus);
+    o.start(t); o.stop(t + len + .02);
+  }
+  const SCALE = [0,2,4,5,7,9,11,12,14,16,17,19,21]; // A→K でドレミと上がる
+  const sfx = {
+    draw(){ swish(0, 1800, 5200, .13, .5); },
+    recycle(){ for (let i = 0; i < 4; i++) swish(i * .05, 4200, 1800, .1, .35); },
+    move(){ swish(0, 2400, 4200, .09, .35); tone(.07, 170, .07, .35, "sine"); },
+    up(r){ const f = 523.25 * 2 ** (SCALE[r] / 12); swish(0, 2600, 5200, .08, .25); tone(.04, f, .35, .3); tone(.04, f * 2, .2, .08, "sine"); },
+    undo(){ swish(0, 4600, 1600, .13, .4); },
+    no(){ tone(0, 150, .09, .3); tone(.1, 125, .12, .3); },
+    deal(){ for (let i = 0; i < 9; i++) swish(i * .06, 1900 + i * 120, 4800, .1, .4); },
+    win(){
+      [392, 523.25, 659.25, 783.99].forEach((f, i) => { tone(.3 + i * .11, f, .3, .35); tone(.3 + i * .11, f * 2, .2, .08, "sine"); });
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(.76 + i * .015, f, 1.6, i === 3 ? .35 : .18));
+    },
+  };
+  const play = (name, arg) => { try { if (audio()) sfx[name](arg); } catch {} };
+
   /* ---------- 場の状態 ---------- */
   let S, first, history = [], moves = 0, sec = 0, over = false, autoTimer = 0, counted = false;
   let geo = {}, pos = [], drag = null, hintTimer = 0;
+  let plan = null, hinted = null; // plan=ヒントで見つけた残りの手順 hinted=いま光っている手
   const stage = $("stage"), cardEl = [], slot = {};
 
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
@@ -362,13 +420,16 @@ h1 a{color:inherit; text-decoration:none}
     $("btnHint").disabled = over || !!autoTimer;
   }
 
-  function clearHint(){ clearTimeout(hintTimer); stage.querySelectorAll(".hint,.no").forEach((e) => e.classList.remove("hint", "no")); }
+  const same = (a, b) => a.draw === b.draw && a.from === b.from && a.k === b.k && a.to === b.to;
+  function clearHint(){ clearTimeout(hintTimer); hinted = null; stage.querySelectorAll(".hint,.no").forEach((e) => e.classList.remove("hint", "to", "no")); }
 
   function doMove(m){
     if (over) return;
     if (m.draw && !S.s.length && !S.w.length) return;
     clearHint(); say("");
     if (!counted){ counted = true; const b = read(BEST_KEY, {}), r = b[S.n] || (b[S.n] = { plays:0, wins:0 }); r.plays++; write(BEST_KEY, b); }
+    play(m.draw ? (S.s.length ? "draw" : "recycle") : m.to[0] === "f" ? "up" : "move", m.draw ? 0 : rank(grab(S, m.from, m.k)[0]));
+    plan = plan && plan.length && same(plan[0], m) ? plan.slice(1) : null;
     history.push(clone(S));
     apply(S, m); moves++;
     if (won(S)) win();
@@ -378,6 +439,7 @@ h1 a{color:inherit; text-decoration:none}
   function undo(){
     if (!history.length || over) return;
     stopAuto(); clearHint(); say("");
+    play("undo"); plan = null;
     S = history.pop(); moves++;
     render(); save();
   }
@@ -385,13 +447,13 @@ h1 a{color:inherit; text-decoration:none}
     stopAuto(); clearHint(); cancelDrag();
     cardEl.forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
     S = clone(deal); first = clone(deal);
-    history = []; moves = 0; sec = 0; over = false; counted = false;
+    history = []; plan = null; moves = 0; sec = 0; over = false; counted = false;
     say(S.n + "枚めくり。札をドラッグかタップで動かそう");
     render(); save();
   }
 
   function win(){
-    stopAuto(); over = true;
+    stopAuto(); over = true; play("win");
     const b = read(BEST_KEY, {}), r = b[S.n] || (b[S.n] = { plays:1, wins:0 });
     const rec = r.time == null || sec < r.time;
     r.wins++; r.time = Math.min(r.time ?? Infinity, sec); r.moves = Math.min(r.moves ?? Infinity, moves);
@@ -423,7 +485,8 @@ h1 a{color:inherit; text-decoration:none}
   function tapCard(c){
     const p = pos[c], cards = grab(S, p.pile, p.k);
     let to = null;
-    if (p.pile[0] !== "f" && legal(S, cards, "f" + suit(c))) to = "f" + suit(c);
+    if (hinted && hinted.from === p.pile && hinted.k === p.k) to = hinted.to;
+    else if (p.pile[0] !== "f" && legal(S, cards, "f" + suit(c))) to = "f" + suit(c);
     else {
       const idle = p.pile[0] === "t" && S.t[+p.pile[1]].c.length === p.k; // 列を丸ごと空き列へ移すのは無意味
       const opts = [0,1,2,3,4,5,6].map((i) => "t" + i).filter((t) => t !== p.pile && legal(S, cards, t) && !(idle && !S.t[+t[1]].c.length));
@@ -431,6 +494,7 @@ h1 a{color:inherit; text-decoration:none}
     }
     if (to) return doMove({ from:p.pile, k:p.k, to });
     clearHint();
+    play("no");
     cardEl[c].classList.add("no");
     hintTimer = setTimeout(clearHint, 350);
     say("その札を置ける場所はないみたい");
@@ -485,6 +549,15 @@ h1 a{color:inherit; text-decoration:none}
     if (el && e.detail === 0) tapCard(+el.dataset.c); // キーボード操作
   });
 
+  $("btnSound").setAttribute("aria-pressed", soundOn);
+  $("btnSound").addEventListener("click", () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch {}
+    $("btnSound").setAttribute("aria-pressed", soundOn);
+    say(soundOn ? "効果音 オン" : "効果音 オフ");
+    if (soundOn) play("up", 4);
+    else if (ac) ac.suspend().catch(() => {});
+  });
   $("btnUndo").addEventListener("click", undo);
   $("btnHint").addEventListener("click", () => {
     const fin = finishPath(S);
@@ -494,9 +567,10 @@ h1 a{color:inherit; text-decoration:none}
       return render();
     }
     clearHint();
-    const path = solve(S, 400);
+    const path = plan && plan.length ? plan : (plan = solve(S, 400));
     const m = path ? path[0] : candidates(S).sort((a, b) => b.v - a.v)[0];
     if (!m) return say(S.s.length || S.w.length ? "行きづまりかも。めくるか「もどす」を試そう" : "もう手がなさそう。「もどす」で引き返そう");
+    hinted = m;
     if (m.draw){
       const top = last(S.s);
       slot.s.classList.add("hint"); if (top !== undefined) cardEl[top].classList.add("hint");
@@ -504,7 +578,7 @@ h1 a{color:inherit; text-decoration:none}
     } else {
       grab(S, m.from, m.k).forEach((c) => cardEl[c].classList.add("hint"));
       const i = +m.to[1], top = m.to[0] === "f" ? (S.f[i] ? i * 13 + S.f[i] - 1 : undefined) : last(S.t[i].c);
-      (top === undefined ? slot[m.to] : cardEl[top]).classList.add("hint");
+      (top === undefined ? slot[m.to] : cardEl[top]).classList.add("hint", "to");
       say(path ? "ひかっている札を動かそう" : "この手はどうかな（ここから解けるかは不明）");
     }
     hintTimer = setTimeout(clearHint, 2600);
@@ -520,9 +594,9 @@ h1 a{color:inherit; text-decoration:none}
     close(); open($("dlgNew"), $(S.n === 3 ? "new3" : "new1"));
   }
   $("btnNew").addEventListener("click", () => { stopAuto(); render(); openNew("くばりなおす", over ? "つぎの配札であそぼう。" : "いまのゲームは おわりになります。"); });
-  $("new1").addEventListener("click", () => { close(); begin(solvableDeal(1)); });
-  $("new3").addEventListener("click", () => { close(); begin(solvableDeal(3)); });
-  $("retry").addEventListener("click", () => { close(); begin(first); });
+  $("new1").addEventListener("click", () => { close(); begin(solvableDeal(1)); play("deal"); });
+  $("new3").addEventListener("click", () => { close(); begin(solvableDeal(3)); play("deal"); });
+  $("retry").addEventListener("click", () => { close(); begin(first); play("deal"); });
   $("btnHelp").addEventListener("click", () => {
     const b = read(BEST_KEY, {});
     $("records").innerHTML = [1, 3].map((n) => {
