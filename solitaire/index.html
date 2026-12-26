@@ -328,12 +328,25 @@ h1 a{color:inherit; text-decoration:none}
     o.connect(g).connect(bus);
     o.start(t); o.stop(t + len + .02);
   }
-  const SCALE = [0,2,4,5,7,9,11,12,14,16,17,19,21]; // A→K でドレミと上がる
+  /* 札が布に落ちる「パサッ」。音程を持たせず、こもった雑音だけで作る */
+  function pat(at, freq, len, vol){
+    const t = ac.currentTime + at, src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = noise; f.type = "lowpass"; f.Q.value = .3;
+    f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(freq * .3, t + len);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+    src.connect(f).connect(g).connect(bus);
+    src.start(t, Math.random() * .1, len + .02);
+  }
+  /* 木琴のような「コン」。丸い基音に、一瞬だけ高い倍音を足す */
+  function mallet(at, freq, vol){
+    tone(at, freq, .42, vol, "sine"); tone(at, freq * 3.93, .06, vol * .16, "sine");
+  }
+  const SCALE = [0,2,4,7,9,12,14,16,19,21,24,26,28]; // A→K でドレミソラと上がる（どの順に鳴っても濁らない）
   const sfx = {
     draw(){ swish(0, 1800, 5200, .13, .5); },
     recycle(){ for (let i = 0; i < 4; i++) swish(i * .05, 4200, 1800, .1, .35); },
-    move(){ swish(0, 2400, 4200, .09, .35); tone(.07, 170, .07, .35, "sine"); },
-    up(r){ const f = 523.25 * 2 ** (SCALE[r] / 12); swish(0, 2600, 5200, .08, .25); tone(.04, f, .35, .3); tone(.04, f * 2, .2, .08, "sine"); },
+    move(){ swish(0, 1500, 2600, .1, .2); pat(.085, 1300, .075, .75); },
+    up(r){ pat(.05, 1300, .06, .4); mallet(.06, 261.63 * 2 ** (SCALE[r] / 12), .34); },
     undo(){ swish(0, 4600, 1600, .13, .4); },
     no(){ tone(0, 150, .09, .3); tone(.1, 125, .12, .3); },
     deal(){ for (let i = 0; i < 9; i++) swish(i * .06, 1900 + i * 120, 4800, .1, .4); },
