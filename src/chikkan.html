@@ -393,7 +393,7 @@ let AC,snd=true;try{snd=localStorage.getItem('chikkan-sound')!='off'}catch{}
 // iPhone のマナーモードでも鳴るよう、最初のタップで無音の音声をループ再生する
 const SILENT='data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';let hush=null;
 function unlock(){if(!snd)return;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
- try{if(!hush){hush=new Audio(SILENT);hush.loop=true;hush.volume=.01;hush.setAttribute('playsinline','')}if(hush.paused)hush.play().catch(()=>{});AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!='running')AC.resume().catch(()=>{})}catch{}}
+ try{if(!hush){hush=new Audio(SILENT);hush.loop=true;hush.volume=.01;hush.setAttribute('playsinline','')}if(hush.paused)hush.play().catch(()=>{});AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!='running')AC.resume().catch(()=>{});bgmSync()}catch{}}
 for(const e of['pointerdown','touchend','keydown','click'])document.addEventListener(e,unlock,{capture:true,passive:true});
 function beep(k){if(!snd||S&&S.auto)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume();const t=AC.currentTime;
  const tone=(f,f2,d,v,ty='sine',at=0)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.setValueAtTime(f,t+at);o.frequency.exponentialRampToValueAtTime(f2,t+at+d);g.gain.setValueAtTime(v,t+at);g.gain.exponentialRampToValueAtTime(.0005,t+at+d);o.connect(g).connect(AC.destination);o.start(t+at);o.stop(t+at+d)};
@@ -401,6 +401,38 @@ function beep(k){if(!snd||S&&S.auto)return;try{AC=AC||new(window.AudioContext||w
  if(k=='drum'){tone(130,48,.3,.4);tone(620,210,.13,.28,'triangle')}
  if(k=='gong'){tone(196,190,1.5,.14);tone(293,287,1.2,.07);tone(523,515,.8,.04)}
  if(k=='win')[392,440,523,587].forEach((f,i)=>tone(f,f,.5,.1,'triangle',i*.13))}catch{}}
+
+/* ---------- BGM（自作の二曲。五音音階の撥弦・笛・太鼓をその場で合成） ---------- */
+// 数字は音階の段（0=ラ 1=ド 2=レ 3=ミ 4=ソ 5=上のラ…）、.は休み。1字=八分音符、16字で一節
+const deg=(t,o=0)=>[...t].map(c=>c=='.'?null:parseInt(c,16)+o);
+const SONG={
+ map:{bpm:72,
+  lead:['5...7.8.7...5.4.','3...5.4.2.......','3...4.5.7...8.7.','5.4.3.4.5.......','8...a.8.7.5.7...','8.7.5...4.3.4...','3...2.3.5...4.3.','2.1.2.3.0.......'].map(x=>deg(x)),
+  bass:[0,2,1,0,1,2,0,0], flute:['5.......7.......','5.......4.......','3.......5.......','5...............','8.......a.......','8.......7.......','5.......4.......','5...............'].map(x=>deg(x))},
+ war:{bpm:126,
+  lead:['0.030.030.030.43','0.030.030.545.3.','2.252.252.252.54','3.323.320.......','5.575.578.7.5.4.','3.345.457.5.4.3.','5.5.8.7.5.4.3.2.','0.0.3.0.5.......'].map(x=>deg(x,0)),
+  bass:[0,0,2,0,0,1,2,0], drum:'X..xX.x.X..xX.xx'}};
+const hz=(d,oct=0)=>220*2**(([0,3,5,7,10][((d%5)+5)%5]+12*(Math.floor(d/5)+oct))/12);
+let bgmOn=true,song='map',bgm=null;try{bgmOn=localStorage.getItem('chikkan-bgm')!='off'}catch{}
+const plucks={};
+function string(f){const k=Math.round(f*10);if(plucks[k])return plucks[k];const sr=AC.sampleRate,N=Math.max(2,Math.round(sr/f)),len=Math.round(sr*1.9),b=AC.createBuffer(1,len,sr),d=b.getChannelData(0);
+ let y=0;for(let i=0;i<N;i++){y=y*.45+(R()*2-1)*.55;d[i]=y}const loss=.5*Math.pow(.001,1/(f*2.6));for(let i=N;i<len;i++)d[i]=loss*(d[i-N]+d[i-N+1>=i?i-N:i-N+1]);
+ for(let i=0,e=Math.round(sr*.15);i<e;i++)d[len-1-i]*=i/e;return plucks[k]=b}
+function bgmStep(t,sg,n,out){
+ const bar=Math.floor(n/16)%8,i=n%16,round=Math.floor(n/128),e=30/sg.bpm;
+ const pl=(f,v,at=0)=>{const a=AC.createBufferSource(),g=AC.createGain();a.buffer=string(f);g.gain.value=v;a.connect(g).connect(out);a.start(t+at)};
+ const m=sg.lead[bar][i];if(m!=null){pl(hz(m),.5);if(!sg.drum&&i==0)pl(hz(m,-1),.22,.02)}
+ const b=sg.bass[bar];
+ if(sg.drum){if(i%4==0)pl(hz(b,-1),.5);const c=sg.drum[i];if(c!='.'){const o=AC.createOscillator(),g=AC.createGain(),v=c=='X'?.5:.22;o.frequency.setValueAtTime(c=='X'?210:330,t);o.frequency.exponentialRampToValueAtTime(c=='X'?62:150,t+.13);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.24);o.connect(g).connect(out);o.start(t);o.stop(t+.26)}}
+ else{if(i%8==0)pl(hz(b,-1),.42);if(i%8==3)pl(hz(b+2,-1),.2);if(i%8==5)pl(hz(b+3,-1),.17);
+  const fl=sg.flute[bar][i];if(fl!=null&&round%2==1){const o=AC.createOscillator(),g=AC.createGain(),v=AC.createOscillator(),vg=AC.createGain(),L=e*7;o.type='triangle';o.frequency.value=hz(fl);v.frequency.value=4.8;vg.gain.value=hz(fl)*.006;v.connect(vg).connect(o.frequency);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.085,t+.35);g.gain.setValueAtTime(.085,t+L-.5);g.gain.linearRampToValueAtTime(.0001,t+L);o.connect(g).connect(out);o.start(t);v.start(t);o.stop(t+L+.05);v.stop(t+L+.05)}}}
+function bgmStop(){if(!bgm)return;const b=bgm;bgm=null;clearInterval(b.id);b.out.gain.setTargetAtTime(0,AC.currentTime,.15);setTimeout(()=>b.out.disconnect(),1200)}
+function bgmSync(){ // 鳴らすべき曲と今の曲を合わせる
+ const want=snd&&bgmOn&&AC&&!document.hidden&&!(S&&S.auto)?song:null;if((bgm?.k||null)==want)return;bgmStop();if(!want)return;
+ const out=AC.createGain(),sg=SONG[want];out.gain.value=want=='war'?.5:.7;out.connect(AC.destination);const b=bgm={k:want,out,n:0,t:0};
+ const tick=()=>{if(AC.state!='running')return;if(b.t<AC.currentTime)b.t=AC.currentTime+.08;while(b.t<AC.currentTime+.35){bgmStep(b.t,sg,b.n++,out);b.t+=30/sg.bpm}};b.id=setInterval(tick,90);tick()}
+const play_=k=>{song=k;bgmSync()};
+document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden){bgmSync();hush?.pause();AC.suspend().catch(()=>{})}else{if(snd)unlock()}});
 
 /* ---------- 肖像（すべて図形から描く） ---------- */
 function face(n,f){
@@ -498,7 +530,7 @@ function paint(){
  $('about').textContent=k?SL[k].d(Math.max(0,...gens(S.me).filter(n=>!S.g[n].act).map(n=>G[n].t[SL[k].tal])))+'（最良の担当者の場合）':S.ord<1?'この季の命を使いきった。兵と将の移動はまだできる。':'竹簡を選ぶと、使える城が光る。下の字は効く才。';
  $('hint').textContent=k?`「${k}」を命じる城を選ぶ`:sel?'':'城を選ぶと、出陣・募兵・施し・移動ができる';if(toast)$('hint').innerHTML=toast;$('hint').classList.toggle('done',!!toast);toast=null;$('hint').hidden=!$('hint').textContent;
  document.body.classList.toggle('picked',!!sel);$('info').hidden=!sel;if(sel)info();
- $('log').innerHTML=S.log.slice(0,40).map(l=>`<div>${SEA[l[0]%4]} ${l[1]}</div>`).join('')}
+ $('log').innerHTML=S.log.slice(0,40).map(l=>`<div>${SEA[l[0]%4]} ${l[1]}</div>`).join('');view()}
 document.addEventListener('click',e=>{const b=e.target.closest('.slip');if(!b||busy)return;const j=+b.dataset.s;slip=slip==j?-1:j;sel=null;beep('clack');paint()});
 async function tap(n){if(busy||!S||!$('veil').hidden)return;
  if(slip>=0&&n){if(slipOk(S.hand[slip],n))await play(n);return}
@@ -563,7 +595,7 @@ function scene(b){
  return `<svg id="field" viewBox="0 0 800 268" aria-hidden="true">${DEFS}<path d="M0 0h800v268H0z" fill="#bfe0d6"/><circle cx="600" cy="48" r="24" fill="#e9684a"/>${hill}<path d="M0 138q400-24 800 0v130H0z" fill="#c8c079"/>${b.ter=='r'?'<path d="M330 128q90 60 0 140h140q80-80-20-142z" fill="#4f9fb8"/><path d="M372 180q14-8 28 0t28 0M350 226q14-8 28 0t28 0" stroke="#cdeaea" stroke-width="2.500" fill="none"/>':''}
  <g><path d="M676 ${140-b.wall*9}h124v${98+b.wall*9}H676z" fill="#dccf9f"/><path d="M676 ${140-b.wall*9}v${98+b.wall*9}l-14 8V${146-b.wall*9}z" fill="#a89a66"/><path d="M676 ${140-b.wall*9}h12v-9h14v9h12v-9h14v9h12v-9h14v9h12v-9h14v9h20v8H676z" fill="#efe6c4"/></g>${army('a',1)}${army('d',-1)}</svg>`}
 const WHY={'0-2':'敵の計が整う前に、まっすぐ斬りこんだ','1-0':'盾を並べ、勢いを受けとめて押し返した','2-1':'固まった陣の裏をかき、かき乱した'};
-function fight(b,side,watch){const o=side=='a'?'d':'a',hist=[];let auto=0,boost=1,see=false,msg=b.trap&&side=='a'?`伏兵だ！ 兵${fmt(b.trap)}を失った。`:'敵の気配を読み、構えを選ぶ。',used=new Set();
+function fight(b,side,watch){const o=side=='a'?'d':'a',hist=[];play_('war');let auto=0,boost=1,see=false,msg=b.trap&&side=='a'?`伏兵だ！ 兵${fmt(b.trap)}を失った。`:'敵の気配を読み、構えを選ぶ。',used=new Set();
  return new Promise(r=>{
   const round=k=>{const en=b[o].st,bo=k==0?boost:1;const x=side=='a'?clash(b,k,en,bo,1):clash(b,en,k,1,bo);if(k==0)boost=1;see=false;beep('drum');
      const w=side=='a'?x.res:-x.res,mine=side=='a'?x.da:x.dd,his=side=='a'?x.dd:x.da;
@@ -581,7 +613,7 @@ function fight(b,side,watch){const o=side=='a'?'d':'a',hist=[];let auto=0,boost=
    Q('[data-sk]').forEach(e=>e.onclick=()=>{const i=+e.dataset.i;used.add(e.dataset.sk+i);if(i==0){boost=1.6;msg=`${e.dataset.sk}が先頭に立つ。次の「攻」が激しくなる。`}if(i==1){see=true;msg=`${e.dataset.sk}「敵の手は見えました」`}if(i==2){M.mo=Math.min(100,M.mo+25);msg=`${e.dataset.sk}が声をかけてまわり、士気がもどった。`}beep('clack');draw()});
    if($('auto'))$('auto').onclick=run;if($('skip'))$('skip').onclick=()=>{auto=2};
    if($('ret'))$('ret').onclick=()=>{b.over=-1;msg='銅鑼を鳴らし、軍を返した。';beep('gong');draw()};
-   if($('fin'))$('fin').onclick=()=>{close_();r()}};
+   if($('fin'))$('fin').onclick=()=>{close_();play_('map');r()}};
   if(b.over)msg='城に守る兵はほとんどいない。門はひらいていた。';watch&&!b.over?run():draw()})}
 
 /* ---------- 季節の進行 ---------- */
@@ -615,8 +647,8 @@ const HOW=`<ul><li><b>目的</b>　29城のうち${GOAL}城を治める。ほか
 <li><b>四季</b>　最初の1年は、ほかの勢力から攻められない。秋は米が2.4倍とれる。冬の出陣は士気が低い。米が尽きると兵が去る。</li></ul>`;
 const how=()=>ask({title:'遊び方',html:HOW,b:[['わかった',1]]});
 $('menu').onclick=async()=>{if(busy)return;const pw=Object.keys(F).map(f=>[f,cities(f)]).filter(x=>x[1].length).sort((a,b)=>b[1].length-a[1].length);
- const v=await ask({title:'天下の形勢',html:`<div>${pw.map(([f,c])=>`<p>${flag(f)} <b>${fn(f)}</b>　${c.length}城　兵${fmt(c.reduce((s,n)=>s+S.c[n].n,0))}${f!=S.me&&truce(S.me,f)?`　不戦あと${truce(S.me,f)}季`:''}</p>`).join('')}</div>`,b:[['もどる',0],['遊び方',1],[`音を${snd?'消す':'出す'}`,2],['表紙へ',3]]});
- if(v==1)how();if(v==2){snd=!snd;try{localStorage.setItem('chikkan-sound',snd?'on':'off')}catch{}if(snd){unlock();beep('win')}else hush?.pause()}if(v==3){save();showTitle()}};
+ const v=await ask({title:'天下の形勢',html:`<div>${pw.map(([f,c])=>`<p>${flag(f)} <b>${fn(f)}</b>　${c.length}城　兵${fmt(c.reduce((s,n)=>s+S.c[n].n,0))}${f!=S.me&&truce(S.me,f)?`　不戦あと${truce(S.me,f)}季`:''}</p>`).join('')}</div>`,b:[['もどる',0],['遊び方',1],[`BGMを${bgmOn?'消す':'流す'}`,4,!snd],[`すべての音を${snd?'消す':'出す'}`,2],['表紙へ',3]]});
+ if(v==1)how();if(v==2){snd=!snd;try{localStorage.setItem('chikkan-sound',snd?'on':'off')}catch{}if(snd){unlock();beep('win')}else hush?.pause();bgmSync()}if(v==4){bgmOn=!bgmOn;try{localStorage.setItem('chikkan-bgm',bgmOn?'on':'off')}catch{}bgmSync()}if(v==3){save();showTitle()}};
 
 /* ---------- 表紙 ---------- */
 function start(){$('title').hidden=true;$('game').inert=false;busy=false;sel=null;slip=-1;buildMap();paint();home()}
@@ -630,6 +662,6 @@ $('cover').innerHTML=DEFS+`<path d="M0 0h1200v430H0z" fill="#a8cfc9"/><circle cx
 ${[560,640,720,800].map((x,i)=>`<path d="M${x} 410V${262+i%2*16}" stroke="#3b2414" stroke-width="5"/><path d="M${x} ${264+i%2*16}q30-12 58 2l-10 26 10 24q-30-12-58 0z" fill="${['#cf3a26','#b5801a','#1f6fb0','#6a4a9a'][i]}"/><path d="M${x+40} ${262+i%2*16}q12 0 18 4l-10 26 10 24-18-4z" opacity=".22"/>`).join('')}`;
 showTitle();
 // 自動テスト用
-window.__chikkan={alms,draft,apply,slipOk,settle,gens,foes,truce,hireList,SL,G,ADJ,makeBattle,clash,autoBattle,get S(){return S},F,cities,newGame:(f,l=1)=>{level=l;newGame(f)},next,start,check};
+window.__chikkan={get bgm(){return bgm},get AC(){return AC},alms,draft,apply,slipOk,settle,gens,foes,truce,hireList,SL,G,ADJ,makeBattle,clash,autoBattle,get S(){return S},F,cities,newGame:(f,l=1)=>{level=l;newGame(f)},next,start,check};
 }
 </script>
