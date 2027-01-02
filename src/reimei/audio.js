@@ -18,16 +18,17 @@ for (const k in SONGS) SONGS[k].ch = SONGS[k].ch.split(' ').map(chord);
 
 // 無音の WAV。iPhone の消音モードでも鳴らすために <audio> で再生する
 function silentWav() {
-  const n = 4000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), w = (o, s) => [...s].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+  const n = 40000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), w = (o, s) => [...s].forEach((c, i) => b[o + i] = c.charCodeAt(0));
   w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
   let s = ''; for (const x of b) s += String.fromCharCode(x); return 'data:audio/wav;base64,' + btoa(s);
 }
 const MUS = 1.05;
 class Audio {
   _session() {
-    try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return; } } catch { }
+    // 片方だけでは効かない環境（アプリ内ブラウザなど）があるので、両方行う
+    try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; } } catch { }
     if (!/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) || !navigator.maxTouchPoints) return;
-    if (!this.el) { this.el = document.createElement('audio'); this.el.src = silentWav(); this.el.loop = true; this.el.setAttribute('playsinline', ''); } if (this.el.paused) this.el.play().catch(() => { });
+    if (!this.el) { this.el = document.createElement('audio'); this.el.src = silentWav(); this.el.loop = true; this.el.preload = 'auto'; this.el.setAttribute('playsinline', ''); this.el.setAttribute('x-webkit-airplay', 'deny'); this.el.disableRemotePlayback = true; } if (this.el.paused) this.el.play().catch(() => { });
   }
   // 操作のたびに呼ぶ。ブラウザが音を止めていたら復帰させる
   unlock() { if (!this.held) this.start(); }
