@@ -16,14 +16,28 @@ const SONGS = {
 };
 for (const k in SONGS) SONGS[k].ch = SONGS[k].ch.split(' ').map(chord);
 
+// 無音の WAV。iPhone の消音モードでも鳴らすために <audio> で再生する
+function silentWav() {
+  const n = 4000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), w = (o, s) => [...s].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+  let s = ''; for (const x of b) s += String.fromCharCode(x); return 'data:audio/wav;base64,' + btoa(s);
+}
+const MUS = 1.05;
 class Audio {
+  _session() {
+    try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return; } } catch { }
+    if (!/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) || !navigator.maxTouchPoints) return;
+    if (!this.el) { this.el = document.createElement('audio'); this.el.src = silentWav(); this.el.loop = true; this.el.setAttribute('playsinline', ''); } if (this.el.paused) this.el.play().catch(() => { });
+  }
+  // 操作のたびに呼ぶ。ブラウザが音を止めていたら復帰させる
+  unlock() { if (!this.held) this.start(); }
   start() {
-    if (this.ctx) { this.ctx.resume?.(); return; }
+    this._session(); if (this.ctx) { this.held = false; if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { }); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const c = this.ctx = new AC(); const g = v => { const n = c.createGain(); n.gain.value = v; return n; };
     this.out = g(save.vol); const cp = c.createDynamicsCompressor(); cp.threshold.value = -16; cp.ratio.value = 5; cp.release.value = .18; this.out.connect(cp); cp.connect(c.destination);
-    this.mus = g(save.music * .6); this.mlp = c.createBiquadFilter(); this.mlp.type = 'lowpass'; this.mlp.frequency.value = 18000; this.mus.connect(this.mlp); this.mlp.connect(this.out);
-    this.sfx = g(.8); this.sfx.connect(this.out);
+    this.mus = g(save.music * MUS); this.mlp = c.createBiquadFilter(); this.mlp.type = 'lowpass'; this.mlp.frequency.value = 18000; this.mus.connect(this.mlp); this.mlp.connect(this.out);
+    this.sfx = g(1.3); this.sfx.connect(this.out);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const ir = c.createBuffer(2, c.sampleRate * 2.4, c.sampleRate); for (let k = 0; k < 2; k++) { const b = ir.getChannelData(k); let l = 0; for (let i = 0; i < b.length; i++) { const t = i / b.length; l += ((Math.random() * 2 - 1) - l) * (1 - t * .8); b[i] = l * (1 - t) ** 2.6; } }
     this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = g(.5); this.rev.connect(rg); rg.connect(this.out);
@@ -33,15 +47,15 @@ class Audio {
     this.level = this.level ?? 1; this.last = {}; this.timer = setInterval(() => this._tick(), 25);
     if (this.want) this.play(this.want, this.level);
   }
-  volumes() { if (!this.ctx) return; this.out.gain.setTargetAtTime(save.vol, this.ctx.currentTime, .05); this.mus.gain.setTargetAtTime(save.music * .6, this.ctx.currentTime, .05); }
-  suspend(b) { if (this.ctx) b ? this.ctx.suspend() : this.ctx.resume(); }
+  volumes() { if (!this.ctx) return; this.out.gain.setTargetAtTime(save.vol, this.ctx.currentTime, .05); this.mus.gain.setTargetAtTime(save.music * MUS, this.ctx.currentTime, .05); }
+  suspend(b) { this.held = b; if (this.el) b ? this.el.pause() : this.el.play().catch(() => { }); if (this.ctx) b ? this.ctx.suspend() : this.ctx.resume(); }
   muffle(b) { this.ctx && this.mlp.frequency.setTargetAtTime(b ? 500 : 18000, this.ctx.currentTime, .12); }
   play(name, level = 1) {
     this.want = name; this.level = level; if (!this.ctx) return;
     this.song = name && SONGS[name]; this.step = 0; this.next = this.ctx.currentTime + .08; this.li = 0; this.lt = 0;
     if (this.song) this.echo.delayTime.value = 60 / this.song.bpm * .75; this.intensity(level);
   }
-  intensity(l) { this.level = l; if (!this.ctx || !this.song) return; const t = this.ctx.currentTime, s = this.song.soft, set = (k, v) => this.lay[k].gain.setTargetAtTime(v, t, .5); set('pad', s ? .8 : .55); set('bass', l > 0 ? .7 : .0); set('arp', s ? .9 : l > 0 ? .5 : .28); set('drum', l > 0 ? (l > 1 ? 1 : .8) : 0); set('lead', s ? .55 : l > 1 ? .62 : l > 0 ? .3 : 0); }
+  intensity(l) { this.level = l; if (!this.ctx || !this.song) return; const t = this.ctx.currentTime, s = this.song.soft, set = (k, v) => this.lay[k].gain.setTargetAtTime(v, t, .5); set('pad', s ? 1.3 : .6); set('bass', l > 0 ? .7 : .0); set('arp', s ? 1.6 : l > 0 ? .5 : .28); set('drum', l > 0 ? (l > 1 ? 1 : .8) : 0); set('lead', s ? 1 : l > 1 ? .62 : l > 0 ? .3 : 0); }
   _tick() {
     const c = this.ctx; if (!this.song || c.state !== 'running') return; const s = this.song, d = 60 / s.bpm / 4; if (this.next < c.currentTime - .3) this.next = c.currentTime + .05;
     while (this.next < c.currentTime + .14) { this._step(s, this.step, this.next, d); this.step++; this.next += d; }

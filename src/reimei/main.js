@@ -52,14 +52,14 @@ function poll(dt) {
   const g = navigator.getGamepads?.().find?.(g => g?.connected); if (g) { const z = v => Math.abs(v) < .16 ? 0 : v, x = z(g.axes[0]), y = z(g.axes[1]), b = i => !!g.buttons[i]?.pressed; I.x = clamp(I.x + x * dt * 2.6, -1, 1); I.y = clamp(I.y - y * dt * 2.6, -1, 1); const f = b(0) || b(7); if (f !== !!pad.f) I.fire = f; if (b(1) && !pad.r) I.roll = true; if (b(3) && !pad.b) I.burst = true; if (b(9) && !pad.s) pause(true); Object.assign(pad, { f, r: b(1), b: b(3), s: b(9) }); }
 }
 function ui() {
-  const click = (id, f) => $(id).addEventListener('click', () => { audio.start(); audio.ui(1); f(); });
+  const click = (id, f) => $(id).addEventListener('click', () => { audio.unlock(); audio.ui(1); f(); });
   click('go', () => begin(0)); click('bChap', () => { menu(); show('chapters'); }); click('bSet', () => openSet('title')); click('chBack', () => show('title')); click('resume', () => pause(false)); click('pSet', () => openSet('pause'));
   for (const id of ['pQuit', 'dQuit', 'rQuit', 'eQuit']) click(id, () => { audio.suspend(false); toTitle(); });
   click('pRetry', () => { audio.suspend(false); begin(G.stage); }); click('retry', () => begin(G.stage, G.cp, G.cpScore)); click('again', () => begin(G.stage)); click('next', () => { if (G.stage < 2) begin(G.stage + 1); else { G.title(); audio.play('clear', 1); show('ending'); } });
   $('diff').addEventListener('click', e => { const d = e.target.dataset.d; if (d) { save.diff = +d; persist(); audio.start(); audio.ui(); menu(); } }); $('chap').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) { audio.start(); audio.ui(1); begin(+b.dataset.s); } });
   let back = 'title'; const openSet = b => { back = b; $('vol').value = save.vol * 100; $('mus').value = save.music * 100; $('qual').value = save.quality; $('shk').checked = save.shake; show('settings'); }; click('sBack', () => show(back));
   $('vol').oninput = e => { save.vol = e.target.value / 100; audio.volumes(); persist(); }; $('mus').oninput = e => { save.music = e.target.value / 100; audio.volumes(); persist(); }; $('qual').onchange = e => { save.quality = e.target.value; persist(); G.pickQuality(); G.sun.castShadow = G.r.shadowMap.enabled && G.q.tier > 1; G.resize(); }; $('shk').onchange = e => { save.shake = e.target.checked; persist(); };
-  document.addEventListener('pointerdown', () => audio.start(), { once: true });
+  for (const k of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(k, () => audio.unlock(), true); // タッチは離した瞬間に音が許可される
 }
 let last = 0; const dbg = location.hash === '#debug';
 function frame(now) {
