@@ -566,19 +566,20 @@ const A=(()=>{
     last:{bpm:176,root:53,sc:MIN,pr:[0,5,6,0,3,5,6,4],lead:MAIN,dr:3,inst:'lead'},
     end:{bpm:92,root:53,sc:MIN,pr:[5,6,0,0,3,5,6,2],lead:MAIN,dr:0,inst:'koto'}
   };
-  // iPhone の消音モードでは Web Audio が鳴らないので、「再生」扱いに切り替える。古い iOS には無音の <audio> を流しておく
+  // iPhone の消音モードでは Web Audio が鳴らないので、「再生」扱いに切り替える。
+  // audioSession の指定だけでは効かない環境があるため、無音の <audio> も必ず流しておく
   let quiet=null;
   function unmute(){
-    try{if(navigator.audioSession){navigator.audioSession.type='playback';return}}catch(e){}
+    try{if(navigator.audioSession){navigator.audioSession.type='playback'}}catch(e){}
     if(!/iP(hone|ad|od)/.test(navigator.userAgent)&&!(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return;
-    if(!quiet){const n=4000,b=new Uint8Array(44+n).fill(128),v=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
-      w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
-      quiet=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));quiet.loop=true}
+    if(!quiet){const sr=ac.sampleRate,n=sr*4,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
+      w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n,true);
+      quiet=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));quiet.loop=true;quiet.setAttribute('playsinline','');quiet.setAttribute('x-webkit-airplay','deny')}
     quiet.play().catch(()=>{});
   }
   function init(){
-    unmute(); if(ac){if(ac.state!=='running')ac.resume(); return}
-    const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return; ac=new AC();
+    if(ac){unmute(); if(ac.state!=='running')ac.resume(); return}
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return; ac=new AC(); unmute();
     const comp=ac.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=5; const out=ac.createGain(); out.gain.value=.78; comp.connect(out).connect(ac.destination);
     mus=ac.createGain(); sfx=ac.createGain(); duck=ac.createGain(); mus.connect(duck).connect(comp); sfx.connect(comp); vol();
     noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate); const d=noise.getChannelData(0); for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
