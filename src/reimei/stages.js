@@ -33,7 +33,7 @@ export const STAGES = [
         G.ev.hint?.(G.touch ? '指をはなすと、ロックした数だけ誘導レーザー。まとめるほど高得点' : 'ボタンをはなすと、ロックした数だけ誘導レーザー。まとめるほど高得点');
         wave(G, 'dart', 8, i => hold(((i % 4) - 1.5) * .34, i < 4 ? .42 : .12, 66, 5), { gap: .1 }); yield G.cleared(9);
         G.say('カガミ', 'いい腕だ。関を抜けるまで、あと少し。'); wave(G, 'dart', 6, i => swoop(-1, .2), { gap: .3, fire: A(1.6, 3) }); yield 2; wave(G, 'dart', 6, i => swoop(1, .5), { gap: .3, fire: A(1.6, 3) }); yield G.cleared(6);
-        G.ev.hint?.(G.touch ? '敵弾には「回避」。回転中は無敵で、弾をはね返す' : '敵弾には右クリック（シフト）で回避。回転中は無敵で、弾をはね返す');
+        G.ev.hint?.(G.touch ? '弾が当たる所に輪が出る。赤くなったら「回避」で、はね返せる' : '弾が当たる所に輪が出る。赤くなったら右クリック（シフト）で回避、はね返せる');
         wave(G, 'sentry', 2, i => hold(i ? .5 : -.5, .25, 70, 7), { fire: { type: 'ring', at: 2, every: 2.4, n: 7, spd: 32, rad: .14 }, item: 1 }); yield 2.5; wave(G, 'dart', 6, i => over((i % 2 ? 1 : -1) * (.3 + i * .08), .3), { gap: .25, fire: A(2, 2.5) }); yield G.cleared(9);
         yield G.cleared(5); G.ev.hint?.('鳥居をひとつ選んでくぐると、主砲に加護が宿る'); yield gates(G);
         audio.intensity(2); G.say('ミナト', '大型機、正面。翼の下に何か積んでいます。'); wave(G, 'manta', 2, i => hold(i ? .42 : -.42, .28, 82, 9), { gap: 1.2, fire: { type: 'missile', at: 2.4, every: 4, n: 2 } }); yield 3; wave(G, 'dart', 8, i => loop(i % 2 ? 1 : -1, .55), { gap: .28, fire: A(2, 3) }); yield G.cleared(11);

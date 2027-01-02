@@ -38,8 +38,10 @@ let tp = null, mouse = false;
 function bind() {
   const c = $('hud'), I = G.in;
   c.addEventListener('pointerdown', e => { if (mode !== 'play') return; e.preventDefault(); if (e.pointerType === 'mouse') { if (e.button === 2) I.roll = true; else if (e.button === 1) I.burst = true; else { I.fire = mouse = true; aim(e); } return; } body.classList.add('touch'); if (tp) { I.roll = true; return; } tp = { id: e.pointerId, x: e.clientX, y: e.clientY }; I.fire = true; try { c.setPointerCapture(e.pointerId); } catch { } });
+  // なぞった量だけ照準を動かす。端までの残り距離が足りなければ速め、指が画面の端に着く前に照準も端へ届かせる
+  const drag = (v, d, lo, hi, size) => { if (!d) return v; const g = 1.75 * save.sens / Math.min(size * .5, 300), need = (d > 0 ? 1 - v : 1 + v) / Math.max(d > 0 ? hi : lo, 12); return clamp(v + d * clamp(need, g, g * 5), -1, 1); };
   const aim = e => { I.x = clamp((e.clientX / innerWidth * 2 - 1) * 1.04, -1, 1); I.y = clamp(-(e.clientY / innerHeight * 2 - 1) * 1.04, -1, 1); };
-  addEventListener('pointermove', e => { if (mode !== 'play') return; if (e.pointerType === 'mouse') return aim(e); if (tp?.id !== e.pointerId) return; const s = 1.3; I.x = clamp(I.x + (e.clientX - tp.x) / Math.min(innerWidth * .5, 300) * s, -1, 1); I.y = clamp(I.y - (e.clientY - tp.y) / Math.min(innerHeight * .5, 300) * s, -1, 1); tp.x = e.clientX; tp.y = e.clientY; });
+  addEventListener('pointermove', e => { if (mode !== 'play') return; if (e.pointerType === 'mouse') return aim(e); if (tp?.id !== e.pointerId) return; I.x = drag(I.x, e.clientX - tp.x, tp.x - 22, innerWidth - 22 - tp.x, innerWidth); I.y = -drag(-I.y, e.clientY - tp.y, Math.min(tp.y - 60, 260), innerHeight - 50 - tp.y, innerHeight); tp.x = e.clientX; tp.y = e.clientY; });
   const up = e => { if (e.pointerType === 'mouse') { if (e.button === 0) I.fire = false; } else if (tp?.id === e.pointerId) { tp = null; I.fire = false; } }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
   addEventListener('contextmenu', e => mode === 'play' && e.preventDefault()); c.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
   for (const [id, k] of [['bRoll', 'roll'], ['bBurst', 'burst']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); I[k] = true; });
@@ -62,14 +64,15 @@ function ui() {
   for (const id of ['pQuit', 'dQuit', 'rQuit', 'eQuit']) click(id, () => { audio.suspend(false); toTitle(); });
   click('pRetry', () => { audio.suspend(false); begin(G.stage, 0, 0, G.startBless); }); click('retry', () => begin(G.stage, G.cp, G.cpScore, G.cpBless)); click('again', () => begin(G.stage, 0, 0, G.startBless)); click('next', () => { if (G.stage < 2) begin(G.stage + 1, 0, 0, G.bless); else { G.title(); audio.play('clear', 1); show('ending'); } });
   $('diff').addEventListener('click', e => { const d = e.target.dataset.d; if (d) { save.diff = +d; persist(); audio.start(); audio.ui(); menu(); } }); $('chap').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) { audio.start(); audio.ui(1); begin(+b.dataset.s); } });
-  let back = 'title'; const openSet = b => { back = b; $('vol').value = save.vol * 100; $('mus').value = save.music * 100; $('qual').value = save.quality; $('shk').checked = save.shake; show('settings'); }; click('sBack', () => show(back));
+  let back = 'title'; const openSet = b => { back = b; $('vol').value = save.vol * 100; $('mus').value = save.music * 100; $('qual').value = save.quality; $('shk').checked = save.shake; $('sens').value = save.sens * 100; show('settings'); }; click('sBack', () => show(back));
+  $('sens').oninput = e => { save.sens = e.target.value / 100; persist(); };
   $('vol').oninput = e => { save.vol = e.target.value / 100; audio.volumes(); persist(); }; $('mus').oninput = e => { save.music = e.target.value / 100; audio.volumes(); persist(); }; $('qual').onchange = e => { save.quality = e.target.value; persist(); G.pickQuality(); G.sun.castShadow = G.r.shadowMap.enabled && G.q.tier > 1; G.resize(); }; $('shk').onchange = e => { save.shake = e.target.checked; persist(); };
   for (const k of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(k, () => audio.unlock(), true); // タッチは離した瞬間に音が許可される
 }
 let last = 0; const dbg = location.hash === '#debug';
 function frame(now) {
   requestAnimationFrame(frame); const ms = now - last; last = now; if (G.freeze) return; const dt = clamp(ms / 1000, .001, .05); if (mode === 'pause' || mode === 'settings' && G.state === 'play' || document.hidden) return;
-  poll(dt); G.tick(dt); G.render(); hud.draw(dt); G.adapt(ms); const f = G.p.burst >= 100; if (f !== ui.f) { ui.f = f; $('bBurst').classList.toggle('full', f); } const g = Math.round(G.p.burst); if (g !== ui.g) { ui.g = g; $('bBurst').style.setProperty('--g', g + '%'); }
+  poll(dt); G.tick(dt); G.render(); hud.draw(dt); G.adapt(ms); const f = G.p.burst >= 100; if (f !== ui.f) { ui.f = f; $('bBurst').classList.toggle('full', f); } const n = !!G.threats[0] && G.threats[0].t < .45 && G.rollCd <= 0; if (n !== ui.n) { ui.n = n; $('bRoll').classList.toggle('now', n); } const g = Math.round(G.p.burst); if (g !== ui.g) { ui.g = g; $('bBurst').style.setProperty('--g', g + '%'); }
 }
 addEventListener('load', () => setTimeout(async () => {
   await Promise.race([document.fonts.load('800 100px "Shippori Mincho"', '散貫雷').catch(() => { }), new Promise(r => setTimeout(r, 1500))]); // 鳥居の文字に使う
