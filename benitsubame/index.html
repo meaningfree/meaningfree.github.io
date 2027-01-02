@@ -155,7 +155,7 @@ dt{color:#E9D6CB} dd{margin:0; text-align:right; font:700 18px/1.4 var(--num); f
     <div><h3>うごかす</h3><p>画面をなぞると、指の動きのぶんだけ飛ぶ。ショットは自動。<br>キーボードは矢印か WASD。</p></div>
     <div><h3>集束</h3><p>ショットを前に集め、ゆっくり動く。自機の中心の光る点だけが当たり判定。<br>キーボードは Shift を押すあいだ。</p></div>
     <div><h3>燕返し</h3><p>まわりの敵弾をすべて羽に変えて撃ち返す。敵弾のすぐそばをかすめるとゲージがたまり、3回分までためられる。撃たれた瞬間に出しても間に合う。<br>キーボードは X かスペース。</p></div>
-    <div><h3>点をのばす</h3><p>金の勾玉を拾うと倍率が上がる。やられると半分になる。</p></div>
+    <div><h3>点をのばす</h3><p>緑の勾玉を拾うと倍率が上がる。やられると半分になる。</p></div>
     <button class="go" data-back>もどる</button>
   </div>
   <div class="screen veil set" id="settings" hidden>
@@ -510,7 +510,9 @@ mesh('bldg',b=>{b.box(0,0,.5,.5,.5,.5,lin(0x3A3446))});
 mesh('slab',b=>{b.box(0,0,0,1,1,1,C.white,.06)});
 mesh('slabD',b=>{b.box(0,0,0,1,1,1,C.ash,.1)});
 mesh('lamp',b=>{b.box(0,0,0,1,1,1,C.cyan)});
-mesh('gem',b=>{ const g=[...C.goldM,.55]; b.cyl(0,2.4,0,4.2,3,1.8,g,0,10); b.plate([[-4,2,0,1.6],[0,-1,0,1.6],[3.6,-3.6,0,1.2],[2,-6.6,0,.6],[-2.6,-4,0,1.3]],g)});
+// 勾玉。敵弾に使わない緑にして、拾うものだと分かるようにする
+mesh('gem',b=>{ const g=lin(0x35D982),d=lin(0x0B5A3A),t=[[0,3,4.6],[3,.6,3.9],[3.9,-2.6,3],[2.9,-5.4,2.1],[.8,-7.2,1.1]];
+  for(const [x,y,q] of t)b.cyl(x-1.4,y,-.6,q+1.1,q+1.1,.8,d,0,12); for(const [x,y,q] of t)b.cyl(x-1.4,y,1,q,q*.7,1.3,g,0,12); b.cyl(-1.4,3.4,2.2,1.5,1.5,.5,d,0,8)});
 mesh('power',b=>{ b.cyl(0,0,0,10,9,2.2,C.ivo,0,16,C.beni); b.plate([[0,7,3,.6],[-2.4,0,3,.6],[0,-2,3,.6],[2.4,0,3,.6]],C.ivo); b.mir(()=>{b.plate([[1,2,3,.6],[8,-2,3,.3],[1.6,-1,3,.6]],C.ivo); b.plate([[0,-1,3,.6],[1.6,-1,3,.6],[4,-7,3,.3]],C.ivo)})});
 mesh('shard',b=>{b.plate([[-4,-3,0,.8],[5,-2,0,.8],[2,4,0,.5]],C.gun,C.bone)});
 
@@ -657,7 +659,7 @@ let E=[],B=[],Sh=[],It=[],Pt=[],Db=[],Lz=[],S=null;
 const P={x:0,y:-200,vx:0,ry:0,inv:0,dying:0,dead:0,power:1,focus:0,gauge:150,fire:0,sl:9,lives:2,age:0};
 const G={score:0,mult:1,extend:0,miss:0,gems:0,rev:0,graze:0,stageMiss:0,boss:null,magnet:0,from:0,practice:false};
 const EXT=[500000,2000000,5000000,12000000];
-const PINK=[1.5,.03,.30], BLUE=[.02,.30,1.7], VIO=[.62,.05,1.6], ORG=[1.7,.24,.01];
+const PINK=[1.5,.03,.30], BLUE=[.02,.30,1.7], VIO=[.62,.05,1.6], ORG=[1.7,.05,.02];
 const R=t=>t*DF.rate, N=n=>max(1,Math.round(n*DF.den)), D=-PI/2;
 
 function pt(o){ if(Pt.length>1300)return; Pt.push(Object.assign({vx:0,vy:0,z:4,vz:0,drag:1,t:0,life:.5,w:10,w2:0,h:0,type:0,rot:0,vr:0,c:[1,.6,.3],a:1},o)) }
@@ -980,14 +982,14 @@ function actors(){
   if(mode==='clear'&&S===null)return;
   if(!P.dead&&(mode==='play'||mode==='pause'||mode==='clear')&&!(P.inv>0&&P.sl>1.2&&floor(T*16)%2&&!P.ent>0))put('player',P.x,P.y,0,1,P.sl<.45?sin(P.sl/.45*PI)*.5:0,P.ry+(P.sl<.45?ease(P.sl/.45)*TAU:0),0,0);
   for(const e of E){ if(e.draw)e.draw(e); else put(e.m,e.x,e.y,e.z,e.s,0,e.ry,e.rz,e.fl)}
-  for(const t of It)t.k==='gem'?put('gem',t.x,t.y,6,1.05,0,t.t*5+t.ph,0):put('power',t.x,t.y,8,1.2,0,sin(t.t*3)*.5,0);
+  for(const t of It)t.k==='gem'?put('gem',t.x,t.y,6,1.1,0,sin(t.t*4+t.ph)*.6,sin(t.t*2+t.ph)*.35):put('power',t.x,t.y,8,1.2,0,sin(t.t*3)*.5,0);
   for(const d of Db)put('shard',d.x,d.y,d.z,d.s,d.rx,d.ry,d.rz);
 }
 function sprites(){
   if(mode==='title'){const t=T; for(const s of [-1,1])for(let i=0;i<5;i++){const k=i/5; spr(12+s*24-38*k-14+sin(t*.5)*5+(s>0?4:0),-76-62*k+s*12+sin(t*.8)*5,20,0,54-i*7,54-i*7,0,0,2.3*(1-k),.7*(1-k),.2*(1-k),.5)} return}
   for(const p of Pt){ if(p.d>0)continue; const k=p.t/p.life,w=lerp(p.w,p.w2||p.w,p.type===6||p.type===7||p.type===5?1-(1-k)**2:k); const add=p.type===6||p.type===7; const a=add?(p.type===7?p.a:1):p.a*(1-k); if(p.type===6)spr(p.x,p.y,p.z,p.rot,w,w,6,k,p.c[0],p.c[1],0,1); else if(p.type===4)spr(p.x,p.y,p.z,atan2(p.vy,p.vx),w*(1-k*.5),p.h||2,4,0,p.c[0],p.c[1],p.c[2],a); else spr(p.x,p.y,p.z,p.rot,w,w,p.type,p.type===5?(p.p||.3):k,p.c[0],p.c[1],p.c[2],a)}
   for(const s of Sh)s.k?spr(s.x,s.y,5,s.a,27,9,13,0,1,1,1,1):spr(s.x,s.y,2,s.a,34,9*(s.w||1),8,0,1.7,.5,.16,.55);
-  for(const t of It)spr(t.x,t.y,4,0,t.k==='gem'?26:58,t.k==='gem'?26:58,0,0,1.6,.8,.2,.4+.2*sin(t.t*8));
+  for(const t of It)spr(t.x,t.y,4,0,t.k==='gem'?26:58,t.k==='gem'?26:58,0,0,.1,1.1,.5,.4+.15*sin(t.t*8));
   const alive=!P.dead&&mode!=='clear'&&mode!=='over';
   if(alive){ if(P.sl<.5){const k=P.sl/.5; spr(P.x,P.y,10,-k*2.2,340,340,12,k,2.4,.5,.16,1);spr(P.x,P.y,10,PI-k*2.2,290,290,12,min(1,k*1.15),2.4,.9,.4,.8)} if(P.focus>.03)spr(P.x,P.y,8,T*.9,92-34*P.focus,92-34*P.focus,11,0,1.3,1.5,1.6,P.focus*.75) }
   for(const l of Lz){ const mx=l.x+cos(l.a)*l.len/2,my=l.y+sin(l.a)*l.len/2; if(l.t<l.warn)spr(mx,my,6,l.a,l.len,7,10,0,...l.c,.5+.5*l.t/l.warn); else{const k=min(1,(l.t-l.warn)/.1)*min(1,(l.warn+l.dur-l.t)/.16); spr(mx,my,6,l.a,l.len,l.w*3.4*k,0,0,...l.c,.5); spr(mx,my,6,l.a,l.len,l.w*1.25*k,9,hash(l.w,1),...l.c,1); spr(l.x+cos(l.a)*6,l.y+sin(l.a)*6,7,0,l.w*4*k,l.w*4*k,0,0,...l.c,1.5)} if(l.t<l.warn)spr(l.x,l.y,7,0,30+40*l.t/l.warn,30+40*l.t/l.warn,0,0,...l.c,l.t/l.warn) }
