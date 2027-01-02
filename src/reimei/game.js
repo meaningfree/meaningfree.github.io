@@ -257,15 +257,15 @@ export class Game {
     for (const b of this.bul) {
       b.t += dt; _a.copy(b.p); b.p.addScaledVector(b.v, dt); const d = segDist(p.pos, _a, b.p);
       if (!this.dead && !this.over) { if (this.rollT > 0 && d < 5) { b.t = 99; p.burst = Math.min(100, p.burst + 1.5); this.stat.score += 30; if (this.lasers.length < 20) { const e = pick(this.targets.filter(e => e.alive && e.lock && e.t > 0)); if (e) this.lasers.push({ e, p: b.p.clone(), v: V(rand(-30, 30), rand(-10, 30), -20), t: 0, dmg: 5, n: 1, rb: null }); } } else if (d < .85 + b.r * .35 && p.inv <= 0) { b.t = 99; this.hurt(b.dmg); } else if (d < 3.4 && !b.gz && p.inv <= 0) { b.gz = 1; this.stat.graze++; this.stat.score += 50; p.burst = Math.min(100, p.burst + 1.6); audio.graze(); for (let i = 0; i < 3; i++) this.fx.add(2, p.pos, V(rand(-16, 16), rand(-16, 16), 20), .25, COL.blue, .12, .02); } }
-      if (b.p.z > 5 || b.t > 9) b.t = 99; else this.ebul.put(b.p, b.r * 1.55 * smooth(0, .12, b.t) * (1 - smooth(.5, 5, b.p.z)), Z, 0, b.c, b.seed);
+      if (b.p.z > 5 || b.t > 9) b.t = 99; else this.ebul.put(b.p, b.r * 1.55 * smooth(0, .12, b.t) * (1 - smooth(.5, 5, b.p.z)) * (b.hit > 0 && b.hit < .45 ? 1.25 : 1), Z, 0, b.c, b.hit === 0 ? -1 : b.hit < .45 ? 2 : b.seed);
     }
     this.bul = this.bul.filter(b => b.t < 90); this.ebul.end(this.t); this.findThreats();
   }
-  // 自機に当たりそうな弾を「あと何秒で・どこに」で求める（HUD の予告の輪に使う）
+  // 自機に当たりそうな弾を「あと何秒で・どこに」で求める（弾の色と回避ボタンの点灯に使う）
   findThreats() {
     const p = this.p.pos, L = this.threats = []; if (this.dead || this.over) return;
-    const see = (q, v, r) => { if (v.z < 4) return; const t = (p.z - q.z) / v.z; if (t < 0 || t > 1.15) return; const x = q.x + v.x * t, y = q.y + v.y * t, d = Math.hypot(x - p.x, y - p.y); if (d < r) L.push({ t, x, y }); };
-    for (const b of this.bul) if (b.t < 90) see(b.p, b.v, 2.3); for (const e of this.targets) if (e.alive && e.type === 'missile') see(e.pos, e.vel, 5); L.sort((a, b) => a.t - b.t); L.length = Math.min(L.length, 4);
+    const see = (q, v, r) => { if (v.z < 4) return 9; const t = (p.z - q.z) / v.z; if (t < 0 || t > 1.15) return 9; const x = q.x + v.x * t, y = q.y + v.y * t, d = Math.hypot(x - p.x, y - p.y); if (d < r) { L.push({ t, x, y }); return Math.max(t, .001); } return d > r + 1.6 ? 0 : 9; };
+    for (const b of this.bul) if (b.t < 90) b.hit = see(b.p, b.v, 2.3); for (const e of this.targets) if (e.alive && e.type === 'missile') see(e.pos, e.vel, 5); L.sort((a, b) => a.t - b.t); L.length = Math.min(L.length, 4);
   }
   pickups(dt) { for (const o of this.items) { o.t += dt; const k = smooth(.4, 1.6, o.t); o.p.addScaledVector(_a.copy(this.p.pos).sub(o.p), 1 - Math.exp(-k * 5 * dt)); this.fx.add(0, o.p, V(rand(-3, 3), rand(-3, 3), 0), .3, C(0x7affb0).multiplyScalar(2.4), 1.3, .3); if (Math.random() < .3) this.fx.add(5, o.p, Z, .3, C(0x9affc8).multiplyScalar(2), 2, 3); if (o.p.distanceTo(this.p.pos) < 1.6 && !this.dead) { o.t = 99; this.p.hp = Math.min(100, this.p.hp + 22); audio.heal(); this.ev.heal?.(); this.fx.add(3, this.p.pos, Z, .5, C(0x7affb0).multiplyScalar(2), 1, 6); } } this.items = this.items.filter(o => o.t < 90); }
 

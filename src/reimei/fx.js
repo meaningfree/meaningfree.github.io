@@ -56,7 +56,8 @@ export class Bolts {
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       ...BLEND, uniforms: this.u, defines: { STYLE: style },
       vertexShader: `attribute vec4 aP,aD,aC; varying vec2 vQ; varying vec4 vC; void main(){ vQ=position.xy; vC=aC; vec4 mv=modelViewMatrix*vec4(aP.xyz,1.); vec3 ve=(modelViewMatrix*vec4(aD.xyz,0.)).xyz; vec3 d=aD.w>0.?ve:vec3(0.,1.,0.); vec3 s=aD.w>0.?normalize(cross(d,mv.xyz)):vec3(1.,0.,0.); mv.xyz+=d*position.y*max(aD.w,aP.w)+s*position.x*aP.w; gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: style ? `varying vec2 vQ; varying vec4 vC; uniform float uT; void main(){ float r=length(vQ); float core=smoothstep(.42,.26,r), rim=smoothstep(.2,.0,abs(r-.47)), halo=pow(max(1.-r,0.),2.); float dark=smoothstep(.78,.6,r); float p=.8+.2*sin(uT*22.+vC.w*9.); gl_FragColor=vec4(vec3(5.,4.4,4.8)*core+vC.rgb*(rim*3.4*p+halo*1.1),max(dark*.85,core)); }`
+      fragmentShader: style ? `varying vec2 vQ; varying vec4 vC; uniform float uT; void main(){ float r=length(vQ); float core=smoothstep(.42,.26,r), rim=smoothstep(.2,.0,abs(r-.47)), halo=pow(max(1.-r,0.),2.); float dark=smoothstep(.78,.6,r); float p=.8+.2*sin(uT*22.+vC.w*9.); float hot=step(2.,vC.w), k=vC.w<0.?.5:1.; // w: 2以上=まもなく当たる（芯が赤、縁が白） / 負=外れる（薄い）
+        float bl=.75+.25*sin(uT*40.); vec3 c=mix(vec3(5.,4.4,4.8)*core+vC.rgb*(rim*3.4*p+halo*1.1),vec3(.95,.0,.0)*bl*core+vec3(1.5,1.35,1.25)*rim+vec3(1.3,.0,.0)*halo,hot); gl_FragColor=vec4(c,max(dark*.85,core))*k; }`
         : `varying vec2 vQ; varying vec4 vC; void main(){ float x=max(1.-abs(vQ.x),0.),y=smoothstep(1.,.1,abs(vQ.y)); float g=x*x*y; gl_FragColor=vec4((vC.rgb*g*2.2+vec3(3.)*pow(x,7.)*y)*vC.a,0.); }`,
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = style ? 24 : 22;
