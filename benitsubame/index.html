@@ -41,6 +41,12 @@ button{cursor:pointer; touch-action:manipulation}
 #mult small{display:block; font:700 13px/1.1 var(--sans)}
 .icon{width:44px; height:44px; margin:-4px -8px 0 0; padding:11px; border:0; background:none; flex:none}
 .icon svg{width:22px; height:22px; fill:var(--ivory); filter:drop-shadow(0 1px 2px rgba(20,8,16,.8)); display:block}
+#mult{margin-right:40px}
+#bSnd{position:absolute; z-index:5; top:max(8px,env(safe-area-inset-top)); right:12px; margin:0; border-radius:50%; background:rgba(32,20,28,.62)}
+#hud:not([hidden])~#bSnd{right:44px; margin:-4px 0 0; background:none}
+#bSnd svg{fill:none; stroke:var(--ivory); stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+#bSnd .spk{fill:var(--ivory)}
+#bSnd[aria-pressed="true"] .mute,#bSnd[aria-pressed="false"] .wave{display:none}
 #boss{margin-top:5px}
 #boss .row{display:flex; justify-content:space-between; align-items:baseline; font:700 14px/1.3 var(--sans)}
 #bTime{font:700 20px/1 var(--num); font-variant-numeric:tabular-nums}
@@ -133,6 +139,7 @@ dt{color:#E9D6CB} dd{margin:0; text-align:right; font:700 18px/1.4 var(--num); f
   <div id="spell"></div>
   <div id="warn" hidden><h2>警告</h2><p></p></div>
 
+  <button class="icon" id="bSnd" aria-label="音" aria-pressed="false"><svg viewBox="0 0 22 22"><path class="spk" d="M2 8h4l5-4v14l-5-4H2z"/><path class="wave" d="M14 8q2 3 0 6M17 5q4 6 0 12"/><path class="mute" d="M14.500 8.500l5 5M19.500 8.500l-5 5"/></svg></button>
   <div class="screen" id="title">
     <h1 aria-label="紅燕"><span>紅</span><span>燕</span></h1><p class="yomi">べにつばめ</p>
     <div class="menu">
@@ -188,7 +195,7 @@ const W=360; let H=640, HH=320;          // 自機が動く領域（論理サイ
 
 /* ============ 保存 ============ */
 const KEY='benitsubame.v1';
-const save={best:{},stage:0,diff:1,mus:7,sfx:8,shake:!matchMedia('(prefers-reduced-motion:reduce)').matches};
+const save={best:{},stage:0,diff:1,snd:false,mus:7,sfx:8,shake:!matchMedia('(prefers-reduced-motion:reduce)').matches};
 try{Object.assign(save,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
 
@@ -578,6 +585,7 @@ const A=(()=>{
     quiet.play().catch(()=>{});
   }
   function init(){
+    if(!save.snd)return;
     if(ac){unmute(); if(ac.state!=='running')ac.resume(); return}
     const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return; ac=new AC(); unmute();
     const comp=ac.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=5; const out=ac.createGain(); out.gain.value=.78; comp.connect(out).connect(ac.destination);
@@ -638,7 +646,7 @@ const A=(()=>{
     go:[0,t=>{osc('sine',100,t,.8,.7,{to:40,out:sfx});[62,69,74].forEach((m,i)=>osc('sawtooth',mtof(m),t+i*.06,.7,.07,{out:sfx,lp:2400}))}],
   };
   return {init,vol,fx(n){ if(!ac||ac.state!=='running'||!save.sfx)return; const [gap,f]=E[n],t=ac.currentTime; if(t-(last[n]||-9)<gap)return; last[n]=t; f(t+.001)},
-    play(n){ if(th===n)return; th=n; step=0; if(ac)next=ac.currentTime+.08 }, pause(p){ if(!ac)return; if(p){ac.suspend();quiet?.pause()}else{ac.resume();quiet?.play().catch(()=>{})} }};
+    play(n){ if(th===n)return; th=n; step=0; if(ac)next=ac.currentTime+.08 }, pause(p){ if(p){ac?.suspend();quiet?.pause()}else init() }};
 })();
 
 /* ============ ゲームの状態 ============ */
@@ -1028,6 +1036,11 @@ cv.addEventListener('contextmenu',e=>{e.preventDefault(); if(matchMedia('(pointe
 $('bSlash').addEventListener('pointerdown',e=>{e.preventDefault();slash()});
 $('bFocus').addEventListener('pointerdown',e=>{e.preventDefault();inp.fx=!inp.fx;$('bFocus').setAttribute('aria-pressed',inp.fx)});
 for(const n of ['touchend','click'])document.addEventListener(n,()=>{ if(mode!=='pause')A.init() },true);
+// 音は最初オフ。アイコンか M キーで切りかえる
+const sndIcon=()=>$('bSnd').setAttribute('aria-pressed',save.snd);
+function sound(){ save.snd=!save.snd; store(); sndIcon(); if(!save.snd)A.pause(true); else if(mode!=='pause'){A.init();A.fx('ui')} }
+$('bSnd').onclick=()=>{sound();$('bSnd').blur()}; sndIcon();
+addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.repeat)sound()});
 $('segDiff').onclick=e=>{const d=e.target.dataset.d; if(d){save.diff=+d;store();A.fx('ui');menu()}};
 $('segStage').onclick=e=>{const d=e.target.dataset.s; if(d){pick0=+d;A.fx('ui');menu()}};
 $('bStart').onclick=()=>{A.init();A.fx('go');begin(pick0,true)};
