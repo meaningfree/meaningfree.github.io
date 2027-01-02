@@ -64,7 +64,12 @@ h2{font:400 26px/1.25 var(--brush)}
 .stats div{font-size:13px;color:#4d5d56}
 .stats b{display:block;font-size:19px;line-height:1.2;color:var(--ink)}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.acts button{flex:1 1 110px}
+.acts button{flex:1 1 130px}
+.acts small{font-size:13px;font-weight:500}
+.low{font-size:14px;color:#a32a19;margin-bottom:8px}
+#hint.done{background:var(--red);color:#fff}
+.rep{font-size:15px}.rep h3{font:400 19px/1.3 var(--brush);margin-top:14px}
+#sheet details{margin:8px 0;font-size:14px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline}
 .ppl{display:flex;gap:8px;flex-wrap:wrap}
 .who{display:flex;align-items:center;gap:7px;font-size:14px;line-height:1.3;flex:1 1 150px;text-align:left}
 .who svg{width:42px;height:42px;flex:none;border-radius:4px}
@@ -248,6 +253,8 @@ function note(s,big){S.log.unshift([S.t,s,big?1:0]);S.log.length=Math.min(S.log.
 // 札がなくてもできる募兵。徴募の札より割高
 const DRAFT=350, draftN=c=>Math.round(1000*(.55+S.c[c].heart/140)/10)*10;
 function draft(c){const a=draftN(c);S.rice[S.me]-=DRAFT;S.c[c].n+=a;S.c[c].heart=Math.max(0,S.c[c].heart-7);S.ord--;return a}
+// 札がなくてもできる施し。仁政の札より割高
+const ALMS=200, alms=c=>{S.rice[S.me]-=ALMS;S.c[c].heart=Math.min(100,S.c[c].heart+10);S.ord--};
 function income(f){let g=0,u=0;for(const n of cities(f)){const c=S.c[n];g+=c.farm*64*c.heart/100*(season()==2?2.4:1);u+=c.n*.045}
  return Math.round(g*(f==S.me?1:LV[S.lv][1])-u)}
 function newGame(me){
@@ -386,15 +393,20 @@ async function events(){const me=S.me,t=S.t;
    else if(v==1)await tell(null,'閉ざされた戸','使者は手紙を抱えたまま帰ってきた。賢者はまだ襄陽にいる。')}
   else if(cities('liu').length){S.g['諸葛亮'].f='liu';S.g['諸葛亮'].c=S.g['劉備'].c;note('<b>諸葛亮</b>が劉備に仕えた。',1)}}
  if(t>1&&R()<.42&&cities(me).length){let i;do i=rnd(EV.length);while(i==S.ev.last);S.ev.last=i;const e=EV[i](own());
-  const v=await ask({title:e.t,html:`<p>${e.b}</p>`,b:e.o.map((o,j)=>[o[0],j,S.rice[me]<(o[2]||0)])});const r=e.o[v][1]();S.ord=Math.max(0,S.ord);note(`${e.t}：${r}`);await tell(null,e.t,r)}
+  const v=await ask({title:e.t,html:`<p>${e.b}</p>`,b:e.o.map((o,j)=>[o[0],j,S.rice[me]<(o[2]||0)])});const b4=snap(),r=e.o[v][1]();S.ord=Math.max(0,S.ord);note(`${e.t}：${r}`);const d=diff(b4);await tell(null,e.t,r+(d.length?`</p><p>${d.join('<br>')}`:''))}
 }
 
 /* ---------- 音 ---------- */
 let AC,snd=true;try{snd=localStorage.getItem('chikkan-sound')!='off'}catch{}
+// iPhone のマナーモードでも鳴るよう、最初のタップで無音の音声をループ再生する
+const SILENT='data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';let hush=null;
+function unlock(){if(!snd)return;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+ try{if(!hush){hush=new Audio(SILENT);hush.loop=true;hush.volume=.01;hush.setAttribute('playsinline','')}if(hush.paused)hush.play().catch(()=>{});AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!='running')AC.resume().catch(()=>{})}catch{}}
+for(const e of['pointerdown','touchend','keydown','click'])document.addEventListener(e,unlock,{capture:true,passive:true});
 function beep(k){if(!snd||S&&S.auto)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume();const t=AC.currentTime;
  const tone=(f,f2,d,v,ty='sine',at=0)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.setValueAtTime(f,t+at);o.frequency.exponentialRampToValueAtTime(f2,t+at+d);g.gain.setValueAtTime(v,t+at);g.gain.exponentialRampToValueAtTime(.0005,t+at+d);o.connect(g).connect(AC.destination);o.start(t+at);o.stop(t+at+d)};
  if(k=='clack'){tone(900,420,.05,.12,'triangle');tone(1400,700,.04,.07,'triangle',.03)}
- if(k=='drum'){tone(130,48,.3,.4);tone(190,70,.08,.15,'triangle')}
+ if(k=='drum'){tone(130,48,.3,.4);tone(620,210,.13,.28,'triangle')}
  if(k=='gong'){tone(196,190,1.5,.14);tone(293,287,1.2,.07);tone(523,515,.8,.04)}
  if(k=='win')[392,440,523,587].forEach((f,i)=>tone(f,f,.5,.1,'triangle',i*.13))}catch{}}
 
@@ -471,6 +483,16 @@ function zoom(k,px=.5,py=.5){const r=$('mapbox').getBoundingClientRect(),a=r.hei
 $('zin').onclick=()=>zoom(.8);$('zout').onclick=()=>zoom(1.25);
 const ro=new ResizeObserver(()=>{if(S)view()});ro.observe($('mapbox'));
 
+/* ---------- 何が変わったかを伝える ---------- */
+const NM={n:'兵',farm:'田',wall:'城壁',heart:'民心'};
+const snap=()=>({rice:S.rice[S.me],ord:S.ord,c:JSON.parse(JSON.stringify(S.c))});
+function diff(a){const o=[],ar=(x,y)=>`${fmt(x)} → <b>${fmt(y)}</b>`;
+ if(a.rice!=S.rice[S.me])o.push(`米 ${ar(a.rice,S.rice[S.me])}`);if(a.ord!=S.ord)o.push(`命 ${ar(a.ord,S.ord)}`);
+ const h=Object.keys(C).filter(n=>S.c[n].heart!=a.c[n].heart),many=h.length>2;if(many)o.push(`全城の民心 ${S.c[h[0]].heart>a.c[h[0]].heart?'上がった':'下がった'}`);
+ for(const n in C)for(const k in NM)if(S.c[n][k]!=a.c[n][k]&&!(many&&k=='heart'))o.push(`${n}の${NM[k]} ${ar(a.c[n][k],S.c[n][k])}`);return o}
+let toast=null;
+function done(m,b,good){const d=diff(b);toast=m+(d.length?`<br>${d.join('、')}`:'');note(m);beep(good?'win':'clack');paint()}
+
 /* ---------- 画面 ---------- */
 function paint(){
  const y=year();$('when').innerHTML=y<220?`建安${y-195}年 ${SEA[season()]}<span>（${y}年）</span>`:`${y}年 ${SEA[season()]}`;
@@ -482,7 +504,7 @@ function paint(){
  $('redraw').onclick=()=>{S.re=0;S.hand=[];slip=-1;draw();beep('clack');paint()};
  const k=slip>=0?S.hand[slip]:null;
  $('about').textContent=k?SL[k].d(Math.max(0,...gens(S.me).filter(n=>!S.g[n].act).map(n=>G[n].t[SL[k].tal])))+'（最良の担当者の場合）':S.ord<1?'この季の命を使いきった。兵と将の移動はまだできる。':'竹簡を選ぶと、使える城が光る。下の字は効く才。';
- $('hint').textContent=k?`「${k}」を命じる城を選ぶ`:sel?'':'城を選ぶと、出陣・募兵・移動ができる';$('hint').hidden=!$('hint').textContent;
+ $('hint').textContent=k?`「${k}」を命じる城を選ぶ`:sel?'':'城を選ぶと、出陣・募兵・施し・移動ができる';if(toast)$('hint').innerHTML=toast;$('hint').classList.toggle('done',!!toast);toast=null;$('hint').hidden=!$('hint').textContent;
  document.body.classList.toggle('picked',!!sel);$('info').hidden=!sel;if(sel)info();
  $('log').innerHTML=S.log.slice(0,40).map(l=>`<div>${SEA[l[0]%4]} ${l[1]}</div>`).join('')}
 document.addEventListener('click',e=>{const b=e.target.closest('.slip');if(!b||busy)return;const j=+b.dataset.s;slip=slip==j?-1:j;sel=null;beep('clack');paint()});
@@ -495,12 +517,13 @@ function info(){const n=sel,c=S.c[n],mine=c.f==S.me,g=gens(c.f,n),fr=free(n),tr=
  const why=!tg.length?'隣に攻められる敵の城がないため、ここからは出陣できない。':S.ord<1?'命が足りないため、出陣できない。':!ok.length?'動ける将がいないため、出陣できない。':av<300?'出陣できる兵が足りない（300以上。着いたばかりの兵は次の季から）。':'';
  $('info').innerHTML=`<header>${flag(c.f)}<h2>${n}</h2><span>${fn(c.f)}${tr?`・不戦あと${tr}季`:''}</span><button class="x" id="cls" aria-label="閉じる">×</button></header>
  <div class="stats n"><div>兵<b>${fmt(c.n)}</b></div><div>田<b>${c.farm}</b></div><div>城壁<b>${c.wall}</b></div><div>民心<b>${Math.round(c.heart)}</b></div></div>
+ ${mine&&c.heart<50?`<p class="low">民心が低く、収穫と集まる兵が減っている。「施し」か、竹簡「仁政」で上がる。</p>`:''}
  <div class="ppl">${g.map(x=>`<div class="who${mine&&S.g[x].act?' off':''}">${who(x,mine&&S.g[x].act?'・済':'')}</div>`).join('')}${fr.map(x=>`<div class="who">${who(x,'・在野')}</div>`).join('')}${g.length+fr.length?'':'<span>将はいない</span>'}</div>
- ${mine?`<div class="acts"><button class="go" id="atk" ${S.ord>0&&tg.length&&ok.length&&av>=300?'':'disabled'}>出陣</button><button class="sub" id="drf" ${S.ord>0&&S.rice[S.me]>=DRAFT?'':'disabled'}>募兵 +${fmt(draftN(n))}（米${DRAFT}）</button><button class="sub" id="mov" ${cities(S.me).length>1&&(c.n>=100||ok.length)?'':'disabled'}>移動</button></div>${why?`<p style="font-size:13px;margin-top:6px">${why}</p>`:''}`:''}`;
- $('cls').onclick=()=>{sel=null;paint()};if(mine){$('atk').onclick=()=>attack(n);$('mov').onclick=()=>move(n);$('drf').onclick=()=>{note(`${n}で兵${fmt(draft(n))}を募った。`);beep('clack');paint()}}}
+ ${mine?`<div class="acts"><button class="go" id="atk" ${S.ord>0&&tg.length&&ok.length&&av>=300?'':'disabled'}>出陣<br><small>命1</small></button><button class="sub" id="drf" ${S.ord>0&&S.rice[S.me]>=DRAFT?'':'disabled'}>募兵 兵+${fmt(draftN(n))}<br><small>命1・米${DRAFT}・民心−7</small></button><button class="sub" id="alm" ${S.ord>0&&S.rice[S.me]>=ALMS&&c.heart<100?'':'disabled'}>施し 民心+10<br><small>命1・米${ALMS}</small></button><button class="sub" id="mov" ${cities(S.me).length>1&&(c.n>=100||ok.length)?'':'disabled'}>移動<br><small>命は不要</small></button></div>${why?`<p style="font-size:13px;margin-top:6px">${why}</p>`:''}`:''}`;
+ $('cls').onclick=()=>{sel=null;paint()};if(mine){$('atk').onclick=()=>attack(n);$('mov').onclick=()=>move(n);$('drf').onclick=()=>{const b=snap();draft(n);done(`${n}で兵を募った。`,b)};$('alm').onclick=()=>{const b=snap();alms(n);done(`${n}で米をふるまった。`,b)}}}
 // 汎用の対話。b=[ラベル,値,無効?]
-let back=null;
-function open_(html,wide){if($('veil').hidden)back=document.activeElement;$('sheet').className=wide?'wide':'';$('sheet').innerHTML=html;$('veil').hidden=false;$('game').inert=true;$('sheet').scrollTop=0;$('sheet').focus({preventScroll:true})}
+let back=null,guard=0;
+function open_(html,wide){if($('veil').hidden)back=document.activeElement;$('sheet').className=wide?'wide':'';$('sheet').innerHTML=html;$('veil').hidden=false;$('game').inert=true;$('sheet').scrollTop=0;$('sheet').focus({preventScroll:true});$('sheet').style.pointerEvents='none';clearTimeout(guard);guard=setTimeout(()=>$('sheet').style.pointerEvents='',320)}
 function close_(){$('veil').hidden=true;$('game').inert=!$('title').hidden;if(back?.isConnected)back.focus({preventScroll:true})}
 function ask({who:w,title,html='',b,f}){return new Promise(r=>{open_(`<div class="lead">${w?face(w,f||S.g[w].f||G[w].f):''}<h2>${title}</h2></div>${html}<div class="acts">${b.map((x,i)=>`<button class="${i?'sub':'go'}" data-i="${i}" ${x[2]?'disabled':''}>${x[0]}</button>`).join('')}</div>`);
  $('sheet').querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>{close_();r(b[e.dataset.i][1])})})}
@@ -514,7 +537,7 @@ async function play(city){const k=S.hand[slip],d=SL[k];let tg=null;
  if(!list.length)return tell(null,'将が足りない','この季に動ける将がもういない。');
  if(k=='登用'){tg=await choose('誰をさそう？','主君や、主に殉じる覚悟の将は応じない。',hireList(city));if(!tg)return}
  const g=await choose(`${k} ― ${city}`,`担当者を選ぶ。「${TAL[d.tal]}」が高いほどよい。`,list,n=>k=='登用'?`・見込み${hireOdds(tg,G[n].t[1])}%`:'');if(!g)return;
- S.hand.splice(slip,1);slip=-1;S.ord--;S.g[g].act=1;const m=apply(k,city,G[g].t[d.tal],S.me,tg);note(`${g}：${m}`);beep(/加わった|むすんだ/.test(m)?'win':'clack');paint();$('hint').hidden=false;$('hint').textContent=m}
+ const b4=snap();S.hand.splice(slip,1);slip=-1;S.ord--;S.g[g].act=1;const m=apply(k,city,G[g].t[d.tal],S.me,tg);done(`${g}：${m}`,b4,/加わった|むすんだ/.test(m))}
 function force(n,title,sub,targets,needGen){return new Promise(r=>{const c=S.c[n],mx=needGen?c.n-c.rest:c.n,ok=gens(S.me,n).filter(x=>!S.g[x].act),on=new Set(needGen?best3(ok):[]);let t=targets[0];
  const d=needGen?Math.round(mx*.8):Math.round(mx*.5);
  open_(`<h2>${title}</h2><p>${sub}</p><div class="pick" role="group" aria-label="行き先">${targets.map((x,i)=>`<button class="who" data-t="${x}" aria-pressed="${!i}"><span class="flag" style="background:${F[S.c[x].f].c}">${F[S.c[x].f].k}</span><span>${x}<small>兵${fmt(S.c[x].n)}　壁${S.c[x].wall}${needGen?'・'+TER[ADJ[n][x]]:''}</small></span></button>`).join('')}</div>
@@ -537,7 +560,7 @@ async function after(b,cap){
   if(v&&R()<.45){S.g[x].f=S.me;S.g[x].c=b.to;S.g[x].act=1;note(`<b>${x}</b>が降り、仲間になった。`,1);beep('win');await tell(x,'旗のもとへ',`${x}は静かにうなずいた。`)}
   else if(v)await tell(x,'かたくなな心',`${x}は首を振り、闇にまぎれて去った。`);else all('heart',3)}}
 async function defend(b){beep('gong');const c=b.to,v=await ask({who:b.a.g[0],title:`${fn(b.a.f)}軍、${c}に迫る`,html:`<p>敵 <b>${fmt(b.a.n)}</b> に対し、守り <b>${fmt(b.d.n)}</b>。${b.trap?`伏兵が敵${fmt(b.trap)}を討った。`:''}</p>`,b:[['みずから指揮する',1],['守将に任せる',0]]});
- if(v)await fight(b,'d');else{autoBattle(b);await tell(null,b.over>0?`${c}、落城`:`${c}を守りぬいた`,`残った味方 ${fmt(b.d.n)}、敵 ${fmt(b.a.n)}。`)}}
+ if(v)await fight(b,'d');else await fight(b,'d',1)}
 
 /* ---------- 合戦の画面 ---------- */
 function scene(b){
@@ -548,35 +571,39 @@ function scene(b){
  return `<svg id="field" viewBox="0 0 800 268" aria-hidden="true">${DEFS}<path d="M0 0h800v268H0z" fill="#bfe0d6"/><circle cx="600" cy="48" r="24" fill="#e9684a"/>${hill}<path d="M0 138q400-24 800 0v130H0z" fill="#c8c079"/>${b.ter=='r'?'<path d="M330 128q90 60 0 140h140q80-80-20-142z" fill="#4f9fb8"/><path d="M372 180q14-8 28 0t28 0M350 226q14-8 28 0t28 0" stroke="#cdeaea" stroke-width="2.500" fill="none"/>':''}
  <g><path d="M676 ${140-b.wall*9}h124v${98+b.wall*9}H676z" fill="#dccf9f"/><path d="M676 ${140-b.wall*9}v${98+b.wall*9}l-14 8V${146-b.wall*9}z" fill="#a89a66"/><path d="M676 ${140-b.wall*9}h12v-9h14v9h12v-9h14v9h12v-9h14v9h12v-9h14v9h20v8H676z" fill="#efe6c4"/></g>${army('a',1)}${army('d',-1)}</svg>`}
 const WHY={'0-2':'敵の計が整う前に、まっすぐ斬りこんだ','1-0':'盾を並べ、勢いを受けとめて押し返した','2-1':'固まった陣の裏をかき、かき乱した'};
-function fight(b,side){const o=side=='a'?'d':'a';let boost=1,see=false,msg=b.trap&&side=='a'?`伏兵だ！ 兵${fmt(b.trap)}を失った。`:'敵の気配を読み、構えを選ぶ。',used=new Set();
+function fight(b,side,watch){const o=side=='a'?'d':'a',hist=[];let auto=0,boost=1,see=false,msg=b.trap&&side=='a'?`伏兵だ！ 兵${fmt(b.trap)}を失った。`:'敵の気配を読み、構えを選ぶ。',used=new Set();
  return new Promise(r=>{
+  const round=k=>{const en=b[o].st,bo=k==0?boost:1;const x=side=='a'?clash(b,k,en,bo,1):clash(b,en,k,1,bo);if(k==0)boost=1;see=false;beep('drum');
+     const w=side=='a'?x.res:-x.res,mine=side=='a'?x.da:x.dd,his=side=='a'?x.dd:x.da;
+     msg=`味方「${ST[k]}」対 敵「${ST[en]}」。${w>0?WHY[k+'-'+en]+'。':w<0?'読みを外された。':'互角のぶつかりあい。'}敵に${fmt(mine)}、味方に${fmt(his)}の損害。`;
+     hist.push(msg);if(b.over){const win=(b.over>0)==(side=='a');msg+=win?`<br><b>${side=='a'?b.to+'を落とした！':b.to+'を守りぬいた！'}</b>`:`<br><b>${side=='a'?'攻めきれず、軍を返す。':b.to+'は落ちた。'}</b>`;beep(win?'win':'gong')}draw()};
+  const run=async()=>{auto=1;draw();while(!b.over){if(auto<2)await wait(1100);if(!b.over)round(b[side].st)}};
   const draw=()=>{const M=b[side],N=b[o],acc=M.t[1],top=N.w.indexOf(Math.max(...N.w)),box=(s,l)=>`<div><div>${flag(s.f)} ${s.g[0]||'守備兵'}${s.g.length>1?' ほか':''}</div><strong class="n">${fmt(s.n)}</strong><div class="bar"><i style="width:${s.n/s.n0*100}%;background:${F[s.f].c}"></i></div><small>士気 ${Math.round(s.mo)}</small><div class="bar"><i style="width:${s.mo}%;background:#3c7d6a"></i></div></div>`;
    const om=see?`<b>看破</b>　敵は「${ST[N.st]}」の構え。`:acc>=2?`<div class="w n">${ST.map((t,i)=>`<div>${t} ${Math.round(N.w[i]*100)}%<div class="bar"><i style="width:${N.w[i]*100}%;background:var(--red)"></i></div></div>`).join('')}</div>`:`どうやら「${ST[top]}」に傾いている。（策2以上の将がいれば、くわしく読める）`;
    const sk=M.g.flatMap(g=>G[g].t.map((v,i)=>v>2&&!used.has(g+i)?[g,i]:null).filter(Boolean));
    open_(`${scene(b)}<div class="bt"><div class="vs">${box(b.a)}${box(b.d)}</div>${b.over?'':`<div class="omen"><div>敵の気配（${b.round}／6合目・${TER[b.ter]}・城壁${b.wall}）</div>${om}</div>`}<p id="say" role="status">${msg}</p>
-   ${b.over?`<div class="acts"><button class="go" id="fin">${(b.over>0)==(side=='a')?'勝ちどきをあげる':'退く'}</button></div>`:`<div class="st"><button data-k="0"><b>攻</b>計に強い</button><button data-k="1"><b>守</b>攻に強い</button><button data-k="2"><b>計</b>守に強い</button></div>
+   ${b.over&&hist.length>1?`<details><summary>${hist.length}合の経過を見る</summary><ol>${hist.map(h=>`<li>${h}</li>`).join('')}</ol></details>`:''}${b.over?`<div class="acts"><button class="go" id="fin">${(b.over>0)==(side=='a')?'勝ちどきをあげる':'退く'}</button></div>`:auto?`<p>将たちが戦っている……</p><div class="acts"><button class="sub" id="skip">結果まで飛ばす</button></div>`:`<div class="st"><button data-k="0"><b>攻</b>計に強い</button><button data-k="1"><b>守</b>攻に強い</button><button data-k="2"><b>計</b>守に強い</button></div>
    <div class="sk">${sk.map(([g,i])=>`<button class="sub" data-sk="${g}" data-i="${i}">${g}・${['突破（次の攻×1.6）','看破（敵の構え）','鼓舞（士気+25）'][i]}</button>`).join('')}<button class="sub" id="auto">任せる</button>${side=='a'?'<button class="sub" id="ret">撤退</button>':''}</div>`}</div>`,1);
    const Q=q=>$('sheet').querySelectorAll(q);
-   Q('[data-k]').forEach(e=>e.onclick=()=>{const k=+e.dataset.k,en=N.st,bo=k==0?boost:1;const x=side=='a'?clash(b,k,en,bo,1):clash(b,en,k,1,bo);if(k==0)boost=1;see=false;beep('drum');
-     const w=side=='a'?x.res:-x.res,mine=side=='a'?x.da:x.dd,his=side=='a'?x.dd:x.da;
-     msg=`味方「${ST[k]}」対 敵「${ST[en]}」。${w>0?WHY[k+'-'+en]+'。':w<0?'読みを外された。':'互角のぶつかりあい。'}敵に${fmt(mine)}、味方に${fmt(his)}の損害。`;
-     if(b.over){const win=(b.over>0)==(side=='a');msg+=win?`<br><b>${side=='a'?b.to+'を落とした！':b.to+'を守りぬいた！'}</b>`:`<br><b>${side=='a'?'攻めきれず、軍を返す。':b.to+'は落ちた。'}</b>`;beep(win?'win':'gong')}draw()});
+   Q('[data-k]').forEach(e=>e.onclick=()=>round(+e.dataset.k));
    Q('[data-sk]').forEach(e=>e.onclick=()=>{const i=+e.dataset.i;used.add(e.dataset.sk+i);if(i==0){boost=1.6;msg=`${e.dataset.sk}が先頭に立つ。次の「攻」が激しくなる。`}if(i==1){see=true;msg=`${e.dataset.sk}「敵の手は見えました」`}if(i==2){M.mo=Math.min(100,M.mo+25);msg=`${e.dataset.sk}が声をかけてまわり、士気がもどった。`}beep('clack');draw()});
-   if($('auto'))$('auto').onclick=()=>{autoBattle(b);const win=(b.over>0)==(side=='a');msg=win?'将たちはよく戦い、勝ちを収めた。':'力およばず、敗れた。';beep(win?'win':'gong');draw()};
+   if($('auto'))$('auto').onclick=run;if($('skip'))$('skip').onclick=()=>{auto=2};
    if($('ret'))$('ret').onclick=()=>{b.over=-1;msg='銅鑼を鳴らし、軍を返した。';beep('gong');draw()};
    if($('fin'))$('fin').onclick=()=>{close_();r()}};
-  if(b.over)msg='城に守る兵はほとんどいない。門はひらいていた。';draw()})}
+  if(b.over)msg='城に守る兵はほとんどいない。門はひらいていた。';watch&&!b.over?run():draw()})}
 
 /* ---------- 季節の進行 ---------- */
 async function next(quiet){
- busy=true;sel=null;slip=-1;S.hit={};const mark=S.log.length?S.log[0]:null;
+ busy=true;sel=null;slip=-1;S.hit={};const b4=snap();const mark=S.log.length?S.log[0]:null;
  for(const f of Object.keys(F).sort(()=>R()-.5))if(f!=S.me||S.auto===1){await aiTurn(f);if(!cities(S.me).length)break}
  if(!quiet)paint();
  if(check()){busy=false;return}
  for(const f in F)if(cities(f).length)upkeep(f);
  const from=S.t;S.t++;S.re=1;S.ord=maxOrd();draw();arrivals();
  if(!S.auto){const idx=S.log.indexOf(mark),news=S.log.slice(0,idx<0?12:idx).filter(l=>l[2]).reverse();paint();
-  if(news.length)await ask({title:`${SEA[from%4]}の知らせ`,html:`<ul>${news.map(l=>`<li>${l[1]}</li>`).join('')}</ul>`,b:[[`${SEA[season()]}を迎える`,1]]});
+  const ms=cities(S.me),was=Object.keys(C).filter(n=>b4.c[n].f==S.me),sum=(c,a)=>a.reduce((t,n)=>t+c[n].n,0),ln=(t,x,y)=>`<li>${t} ${fmt(x)} → <b>${fmt(y)}</b>（${y<x?'−':'+'}${fmt(Math.abs(y-x))}）</li>`;
+  const low=ms.filter(n=>S.c[n].heart<40),lost=was.filter(n=>S.c[n].f!=S.me);
+  await ask({title:`${SEA[from%4]}が終わり、${SEA[season()]}になった`,html:`<div class="rep"><h3>自国</h3><ul>${ln('米',b4.rice,S.rice[S.me])}${ln('兵',sum(b4.c,was),sum(S.c,ms))}${lost.length?`<li><b>失った城：${lost.join('、')}</b></li>`:''}${low.length?`<li>民心が低い城：${low.join('、')}。城を選んで「施し」ができる</li>`:''}<li>命が${S.ord}に回復し、竹簡が5枚にそろった</li></ul><h3>天下の動き</h3>${news.length?`<ul>${news.map(l=>`<li>${l[1]}</li>`).join('')}</ul>`:'<p>大きな動きはなかった。</p>'}</div>`,b:[[`${SEA[season()]}の命令に移る`,1]]});
   await events();paint();save()}
  busy=false}
 function check(){const m=cities(S.me).length;let e=null;
@@ -584,18 +611,20 @@ function check(){const m=cities(S.me).length;let e=null;
  else if(!m)e=['旗、倒れる',`${year()}年${SEA[season()]}。最後の城が落ち、${S.lord[S.me]}の名は風に消えた。`,0];
  else{const f=Object.keys(F).find(f=>f!=S.me&&cities(f).length>=GOAL);if(f)e=['天下の主は',`${year()}年${SEA[season()]}。${S.lord[f]}が${GOAL}城を治め、天下の大勢は決した。`,0]}
  if(!e)return false;S.won=1;if(!S.auto){try{localStorage.removeItem(KEY)}catch{}beep(e[2]?'win':'gong');ask({who:S.lord[S.me],f:S.me,title:e[0],html:`<p>${e[1]}</p><p>${Math.floor(S.t/4)}年と${S.t%4}季の物語。</p>`,b:[['表紙へもどる',1]]}).then(showTitle)}return true}
-$('endturn').onclick=async()=>{if(busy)return;if(S.ord>1&&!S.skip){const v=await ask({title:`命があと${S.ord}残っている`,html:'<p>このまま季節を進めますか。残った命は持ち越せません。竹簡は手元に残ります。</p>',b:[['進める',1],['もどる',0],['今後はたずねない',2]]});if(!v)return;if(v==2)S.skip=1}await next()};
+$('endturn').onclick=async()=>{if(busy||!$('veil').hidden)return;if(await ask({title:`${SEA[season()]}を終えますか`,html:`<p>ほかの勢力が動き、${SEA[(season()+1)%4]}になります。${S.ord?`<b>命があと${S.ord}残っています</b>（持ち越せません）。`:'この季の命は使いきりました。'}</p>`,b:[['季節を進める',1],['まだ続ける',0]]}))await next()};
 $('news').onclick=()=>{if(!busy)ask({title:'記録',html:`<ul>${S.log.map(l=>`<li>${200+Math.floor(l[0]/4)}年${SEA[l[0]%4]}　${l[1]}</li>`).join('')}</ul>`,b:[['閉じる',1]]})};
 const HOW=`<ul><li><b>目的</b>　29城のうち${GOAL}城を治める。ほかの勢力に先をこされるか、全城を失うと負け。</li>
 <li><b>竹簡</b>　手札から選び、光った城を押し、担当の将を決める。1枚につき命を1使う。将が動けるのは季に一度。</li>
-<li><b>出陣・募兵・移動</b>　自分の城を押して選ぶ。出陣と募兵は命を1使い、移動は使わない。募兵は民心が7さがる。</li>
+<li><b>出陣・募兵・移動</b>　自分の城を押して選ぶ。出陣と募兵は命を1使い、移動は使わない。</li>
+<li><b>季節を進める</b>　ほかの勢力が動き、次の季になる。何が起きたかは、そのつど報告が出る。</li>
+<li><b>民心</b>　高いほど米がとれ、兵が集まる。20を切ると乱が起きる。自分の城を押して「施し」（命1・米200で+10）か、竹簡「仁政」で上がる。募兵や徴募で下がる。</li>
 <li><b>合戦</b>　攻は計に、守は攻に、計は守に勝つ。敵の気配を見て裏をかく。6合以内に落とせなければ攻め手が退く。計は城壁に邪魔されにくく、水路ではさらに強い。</li>
 <li><b>才</b>　勇は攻め・徴募、策は計略・登用・計、治は内政・守りに効く。</li>
 <li><b>四季</b>　最初の1年は、ほかの勢力から攻められない。秋は米が2.4倍とれる。冬の出陣は士気が低い。米が尽きると兵が去る。</li></ul>`;
 const how=()=>ask({title:'遊び方',html:HOW,b:[['わかった',1]]});
 $('menu').onclick=async()=>{if(busy)return;const pw=Object.keys(F).map(f=>[f,cities(f)]).filter(x=>x[1].length).sort((a,b)=>b[1].length-a[1].length);
  const v=await ask({title:'天下の形勢',html:`<div>${pw.map(([f,c])=>`<p>${flag(f)} <b>${fn(f)}</b>　${c.length}城　兵${fmt(c.reduce((s,n)=>s+S.c[n].n,0))}${f!=S.me&&truce(S.me,f)?`　不戦あと${truce(S.me,f)}季`:''}</p>`).join('')}</div>`,b:[['もどる',0],['遊び方',1],[`音を${snd?'消す':'出す'}`,2],['表紙へ',3]]});
- if(v==1)how();if(v==2){snd=!snd;try{localStorage.setItem('chikkan-sound',snd?'on':'off')}catch{}beep('clack')}if(v==3){save();showTitle()}};
+ if(v==1)how();if(v==2){snd=!snd;try{localStorage.setItem('chikkan-sound',snd?'on':'off')}catch{}if(snd){unlock();beep('win')}else hush?.pause()}if(v==3){save();showTitle()}};
 
 /* ---------- 表紙 ---------- */
 function start(){$('title').hidden=true;$('game').inert=false;busy=false;sel=null;slip=-1;buildMap();paint();home()}
@@ -609,7 +638,7 @@ $('cover').innerHTML=DEFS+`<path d="M0 0h1200v430H0z" fill="#a8cfc9"/><circle cx
 ${[560,640,720,800].map((x,i)=>`<path d="M${x} 410V${262+i%2*16}" stroke="#3b2414" stroke-width="5"/><path d="M${x} ${264+i%2*16}q30-12 58 2l-10 26 10 24q-30-12-58 0z" fill="${['#cf3a26','#b5801a','#1f6fb0','#6a4a9a'][i]}"/><path d="M${x+40} ${262+i%2*16}q12 0 18 4l-10 26 10 24-18-4z" opacity=".22"/>`).join('')}`;
 showTitle();
 // 自動テスト用
-window.__chikkan={draft,apply,slipOk,settle,gens,foes,truce,hireList,SL,G,ADJ,makeBattle,clash,autoBattle,get S(){return S},F,cities,newGame:(f,l=1)=>{level=l;newGame(f)},next,start,check};
+window.__chikkan={alms,draft,apply,slipOk,settle,gens,foes,truce,hireList,SL,G,ADJ,makeBattle,clash,autoBattle,get S(){return S},F,cities,newGame:(f,l=1)=>{level=l;newGame(f)},next,start,check};
 }
 </script>
 
