@@ -32,8 +32,10 @@ class Audio {
   }
   // 操作のたびに呼ぶ。ブラウザが音を止めていたら復帰させる
   unlock() { if (!this.held) this.start(); }
+  // 音のオン・オフ。オフの間は端末の音声を一切つかまない（他アプリの曲を止めない）
+  toggle(on, paused) { save.sound = on; if (on) { this.start(); if (paused) this.suspend(true); } else { this.suspend(true); try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch { } } }
   start() {
-    this._session(); if (this.ctx) { this.held = false; if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { }); return; }
+    if (!save.sound) return; this._session(); if (this.ctx) { this.held = false; if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { }); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const c = this.ctx = new AC(); const g = v => { const n = c.createGain(); n.gain.value = v; return n; };
     this.out = g(save.vol); const cp = c.createDynamicsCompressor(); cp.threshold.value = -16; cp.ratio.value = 5; cp.release.value = .18; this.out.connect(cp); cp.connect(c.destination);
@@ -49,7 +51,7 @@ class Audio {
     if (this.want) this.play(this.want, this.level);
   }
   volumes() { if (!this.ctx) return; this.out.gain.setTargetAtTime(save.vol, this.ctx.currentTime, .05); this.mus.gain.setTargetAtTime(save.music * MUS, this.ctx.currentTime, .05); }
-  suspend(b) { this.held = b; if (this.el) b ? this.el.pause() : this.el.play().catch(() => { }); if (this.ctx) b ? this.ctx.suspend() : this.ctx.resume(); }
+  suspend(b) { if (!b && !save.sound) return; this.held = b; if (this.el) b ? this.el.pause() : this.el.play().catch(() => { }); if (this.ctx) b ? this.ctx.suspend() : this.ctx.resume(); }
   muffle(b) { this.ctx && this.mlp.frequency.setTargetAtTime(b ? 500 : 18000, this.ctx.currentTime, .12); }
   play(name, level = 1) {
     this.want = name; this.level = level; if (!this.ctx) return;

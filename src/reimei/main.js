@@ -6,12 +6,12 @@ import { audio } from './audio.js';
 import { save, persist, clamp } from './core.js';
 const $ = i => document.getElementById(i), body = document.body;
 let G, hud, mode = 'load', hintT, sayT, cardT; const keys = new Set();
-const show = id => { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; mode = id || 'play'; body.classList.toggle('playing', !id); if (id) $(id).querySelector('button:not([hidden])')?.focus({ preventScroll: true }); };
+const show = id => { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; mode = id || 'play'; body.classList.toggle('playing', !id); body.classList.toggle('title', id === 'title'); if (id) $(id).querySelector('button:not([hidden])')?.focus({ preventScroll: true }); };
 const flash = (el, cls, ms) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove(cls), ms); };
 
 const ev = {
   resize: () => hud?.resize(),
-  stage() { $('say').className = ''; $('hint').className = ''; body.classList.remove('cine'); },
+  stage() { for (const k of ['say', 'hint', 'card', 'bname', 'warn']) $(k).classList.remove('on'); body.classList.remove('cine'); },
   card(s) { const e = $('card'); e.querySelector('span').textContent = s.no; e.querySelector('b').textContent = s.name; e.querySelector('i').textContent = s.en; flash(e, 'on', 3600); },
   hint(t) { $('hint').textContent = t; flash($('hint'), 'on', 6500); },
   say(w, t, d = 4200) { const e = $('say'); e.querySelector('b').textContent = w; e.querySelector('span').textContent = t; flash(e, 'on', d); audio.radio(); },
@@ -42,6 +42,10 @@ function bind() {
   const up = e => { if (e.pointerType === 'mouse') { if (e.button === 0) I.fire = false; } else if (tp?.id === e.pointerId) { tp = null; I.fire = false; } }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
   addEventListener('contextmenu', e => mode === 'play' && e.preventDefault()); c.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
   for (const [id, k] of [['bRoll', 'roll'], ['bBurst', 'burst']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); I[k] = true; });
+  const snd = () => { const on = save.sound, b = $('bSound'); b.setAttribute('aria-pressed', on); b.querySelector('span').textContent = on ? '音オン' : '音オフ'; };
+  const toggle = () => { const halted = G.state === 'play' && (mode === 'pause' || mode === 'settings'); audio.toggle(!save.sound, halted); persist(); snd(); if (save.sound) audio.ui(1); };
+  $('bSound').onclick = e => { toggle(); e.currentTarget.blur(); }; snd(); // スペースキーで誤って切り替わらないようフォーカスを外す
+  addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat) toggle(); });
   $('bPause').onclick = () => pause(true);
   addEventListener('keydown', e => { const k = e.code; if (mode === 'play') { if (/^(Arrow|Space)/.test(k)) e.preventDefault(); if (e.repeat) return; keys.add(k); if (/^Shift|KeyX/.test(k)) I.roll = true; if (k === 'KeyE' || k === 'KeyC') I.burst = true; if (k === 'Space' || k === 'KeyZ') I.fire = true; if (k === 'Escape' || k === 'KeyP') pause(true); } else if ((k === 'Escape' || k === 'KeyP') && mode === 'pause' && !e.repeat) pause(false); });
   addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space' || e.code === 'KeyZ') I.fire = false; }); addEventListener('blur', () => { clearInput(); pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); audio.suspend(true); } else if (mode !== 'pause') audio.suspend(false); });

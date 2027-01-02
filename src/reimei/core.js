@@ -38,7 +38,7 @@ export function segDist(p, a, b) {
 }
 
 const KEY = 'reimei.v1';
-export const save = Object.assign({ best: {}, unlocked: 1, diff: 1, vol: .8, music: .7, quality: 'auto', shake: true }, (() => {
+export const save = Object.assign({ best: {}, unlocked: 1, diff: 1, sound: false, vol: .8, music: .7, quality: 'auto', shake: true }, (() => {
   try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
 })());
 export const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
