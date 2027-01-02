@@ -18,6 +18,7 @@
 | `mine/index.html` | <https://meaningfree.github.io/mine/> |
 | `slide/index.html` | <https://meaningfree.github.io/slide/> |
 | `solitaire/index.html` | <https://meaningfree.github.io/solitaire/> |
+| `benitsubame/index.html` | <https://meaningfree.github.io/benitsubame/> |
 
 ## むげんワードル
 
@@ -266,6 +267,31 @@ python3 tools/make-slide.py slide/index.html
 
 ```sh
 python3 tools/make-solitaire.py solitaire/index.html
+```
+
+## 紅燕
+
+縦スクロールの弾幕シューティング。全3面、難易度3段階、ボスは形態変化つき。
+
+- 描画は WebGL 2 を直接使用（外部ライブラリなし）。機体・地形の3Dモデル、雲や日蝕の背景、弾、爆炎はすべてコードで生成。
+  HDR → ブルーム → 衝撃波のゆがみ → 階調補正の順に仕上げる
+- 遊ぶ平面（z=0）は画面と等倍で、奥行きは縦ずれ（`K`）と遠近で見せる。弾と当たり判定はふつうの2D
+- 「燕返し」: 敵弾にかすってゲージをため、まわりの弾を羽に変えて撃ち返す。撃たれた直後でも間に合う
+- 敵と弾幕はジェネレータ関数で書く（`TY` がザコ、`STAGES` が敵の配置、`boss1`〜`boss3` がボス）。`yield 秒数` で待つ
+- 音楽と効果音は Web Audio で合成。曲は `TH` の譜面（音階の度数を16進で並べたもの）
+- フレームが落ちる端末では解像度を自動で下げる。自己ベストと到達した面は端末に保存
+- 操作: スマホは画面をなぞって移動、右下「返」で燕返し、左下「集束」で低速。
+  キーボードは矢印 / WASD、Shift、X かスペース、P / Esc。ゲームパッドも可
+- `#dev` をつけて開くと、確認用に `window.BT`（早送り・面の指定・ボス直行）が使える
+
+### ファイル
+
+- `src/benitsubame.html` — 生成元（Artifact 用の断片形式）
+- `benitsubame/index.html` — 公開用のスタンドアロン版
+- `tools/make-benitsubame.py` — 変換スクリプト
+
+```sh
+python3 tools/make-benitsubame.py benitsubame/index.html
 ```
 
 ## GitHub Pages
