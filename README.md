@@ -18,6 +18,7 @@
 | `mine/index.html` | <https://meaningfree.github.io/mine/> |
 | `slide/index.html` | <https://meaningfree.github.io/slide/> |
 | `solitaire/index.html` | <https://meaningfree.github.io/solitaire/> |
+| `chikkan/index.html` | <https://meaningfree.github.io/chikkan/> |
 
 ## むげんワードル
 
@@ -266,6 +267,27 @@ python3 tools/make-slide.py slide/index.html
 
 ```sh
 python3 tools/make-solitaire.py solitaire/index.html
+```
+
+## 竹簡天下
+
+西暦200年から始まる、三国時代の戦略シミュレーション。29城のうち18城を治めれば勝ち。
+
+- 手札の竹簡（屯田・徴募・離間など10種）を選び、城と担当の将を決めて命令する
+- 合戦は攻・守・計の三すくみ。敵の気配を見て読み合う（最大6合）。水路・山道・城壁・冬が影響する
+- 8勢力、相手の強さ3段階。孫策の狩りや草廬の賢者など、選択で変わるできごとつき
+- 季節ごとに端末へ自動保存。効果音は Web Audio で合成、絵はすべて SVG の自作
+- 題材は正史『三国志』と『三国志演義』。既存のゲーム・漫画の絵、文章、数値、音は使わない。
+  人物や設定を足すときも、正史か演義で確かめられるものだけにする
+
+### ファイル
+
+- `src/chikkan.html` — 生成元（Artifact 用の断片形式）
+- `chikkan/index.html` — 公開用のスタンドアロン版
+- `tools/make-chikkan.py` — 変換スクリプト
+
+```sh
+python3 tools/make-chikkan.py chikkan/index.html
 ```
 
 ## GitHub Pages
