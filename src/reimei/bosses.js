@@ -29,9 +29,9 @@ export class Garan extends Boss {
     super(G); this.hull = this.mesh(G.g('warship', () => M.warship(150))); this.group.scale.setScalar(.82); this.tur = [];
     for (const [x, y, z, f] of [[0, 9.6, -48, 0], [0, 10, -30, 0], [0, 10.6, 48, 0], [0, 10.6, 62, 0], [25, 8.5, 40, 0], [-25, 8.5, 40, 0], [0, -14, -16, 1], [0, -16, 22, 1]]) {
       const b = new THREE.Group(); b.position.set(x, y, z); if (f) b.rotation.z = Math.PI; b.scale.setScalar(1.75); this.group.add(b); this.mesh(G.g('tbase', M.turretBase), b); const t = this.mesh(G.g('turret', M.turret), b); const w = this.mesh(G.g('wreck', M.wreck), b); w.visible = false;
-      const e = this.part(t, 78, 4.6, { off: V(0, 1.6, -.5), score: 500, next: rand(1, 4) }); e.onDie = () => { t.visible = false; w.visible = true; this.G.boom(e.pos, 2.1); this.G.shake = .5; }; this.tur.push({ e, t, b, w });
+      const e = this.part(t, 92, 4.6, { off: V(0, 1.6, -.5), score: 500, next: rand(1, 4) }); e.onDie = () => { t.visible = false; w.visible = true; this.G.boom(e.pos, 2.1); this.G.shake = .5; }; this.tur.push({ e, t, b, w });
     }
-    const c = this.coreO = new THREE.Object3D(); c.position.set(0, 2.25, -76); this.group.add(c); this.core = this.part(c, 1500, 6.5, { lock: false, noHit: true, score: 8000, type: 'part' }); this.core.onDie = () => this.die(4.6, () => 0); this.core.onHit = () => { this.hull.material.userData.u.uHeat.value = clamp(1 - this.core.hp / this.core.max) * .55; if (this.core.flash) this.hull.material.userData.u.uFlashHit.value = .1; };
+    const c = this.coreO = new THREE.Object3D(); c.position.set(0, 2.25, -76); this.group.add(c); this.core = this.part(c, 1850, 6.5, { lock: false, noHit: true, score: 8000, type: 'part' }); this.core.onDie = () => this.die(4.6, () => 0); this.core.onHit = () => { this.hull.material.userData.u.uHeat.value = clamp(1 - this.core.hp / this.core.max) * .55; if (this.core.flash) this.hull.material.userData.u.uFlashHit.value = .1; };
     this.bm = this.newBeam(0xff2a50); this.pose = V(-150, -75, -190); this.yaw = 1.2; this.ph = 0; this.cd = 3; this.rot = V(0, 1.2, 0);
   }
   enter() { this.active = true; this.group.visible = true; this.t = 0; this.pose.set(-70 * this.xk, -95, -190); this.rot.set(-.25, 1.0, .1); }
@@ -67,7 +67,7 @@ export class Wadatsumi extends Boss {
   name = '海竜 ワダツミ'; sub = '沈んだ都の底から';
   constructor(G) {
     super(G); this.hd = new THREE.Group(); this.group.add(this.hd); this.headM = this.mesh(G.g('shead', M.serpentHead), this.hd, 2.1); this.jaw = this.mesh(G.g('sjaw', M.serpentJaw), this.hd, 2.1); this.segs = [];
-    this.head = this.part(this.headM, 1700, 12, { off: V(0, 1.5, -2), score: 9000 }); this.head.onDie = () => this.die(4.2, () => 0); this.head.armor = s => false;
+    this.head = this.part(this.headM, 2000, 12, { off: V(0, 1.5, -2), score: 9000 }); this.head.onDie = () => this.die(4.2, () => 0); this.head.armor = s => false;
     for (let i = 0; i < 15; i++) { const m = this.mesh(G.g('sseg', M.serpentSeg)); m.scale.setScalar(2 - i * .075); const e = this.part(m, 46, 8 - i * .25, { score: 400, boom: 2 }); const s = { m, e, d: (i + 1) * 15, want: (i + 1) * 15 }; e.onDie = () => { m.visible = false; this.G.boom(e.pos, 2); this.segs.splice(this.segs.indexOf(s), 1); this.segs.forEach((q, j) => q.want = (j + 1) * 15); }; this.segs.push(s); }
     for (const m of [this.headM, this.jaw, ...this.segs.map(s => s.m)]) { m.material.userData.u.uGlowK.value = 1.7; m.material.envMapIntensity = 2; }
     this.h = []; this.pts = []; this.q = 0; this.pos = V(0, -60, -220); this.mv = 0; this.open = 0; this.bm = this.newBeam(0x50ffd0);
@@ -118,9 +118,9 @@ export class FalseSun extends Boss {
     this.su = { uT: { value: 0 }, uK: { value: 1 }, uN: { value: G.n2 }, uHit: { value: 0 } };
     this.orb = new THREE.Mesh(new THREE.SphereGeometry(13, 48, 32), new THREE.ShaderMaterial({ uniforms: this.su, vertexShader: 'varying vec3 vN,vV,vP; void main(){ vP=position; vec4 m=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-m.xyz); gl_Position=projectionMatrix*m; }', fragmentShader: 'varying vec3 vN,vV,vP; uniform float uT,uK,uHit; uniform sampler2D uN; void main(){ vec3 n=normalize(vP); vec2 u=vec2(atan(n.z,n.x)*.318,n.y*.5); float a=texture2D(uN,u*2.+vec2(uT*.02,uT*.01)).r,b=texture2D(uN,u*5.+a*.4-uT*.03).b; float f=pow(1.-max(dot(vN,vV),0.),2.); float h=a*.7+b*.6; vec3 c=mix(vec3(1.2,.12,.01),vec3(6.,2.3,.45),smoothstep(.35,.95,h)); c+=vec3(9.,6.5,3.2)*smoothstep(.85,1.15,h)+vec3(5.,1.3,.25)*f*1.5; gl_FragColor=vec4(c*uK+uHit*vec3(1.5),1.); }' }));
     this.group.add(this.orb); this.nodes = []; this.pet = [];
-    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, m = this.mesh(G.g('sentry', M.sentry), this.ring, 1.7); m.position.set(Math.cos(a) * 31, Math.sin(a) * 31, 0); const e = this.part(m, 84, 5.8, { score: 600, next: rand(1, 4) }); e.onDie = () => { m.visible = false; G.boom(e.pos, 2.3); }; this.nodes.push({ m, e }); }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, m = this.mesh(G.g('sentry', M.sentry), this.ring, 1.7); m.position.set(Math.cos(a) * 31, Math.sin(a) * 31, 0); const e = this.part(m, 100, 5.8, { score: 600, next: rand(1, 4) }); e.onDie = () => { m.visible = false; G.boom(e.pos, 2.3); }; this.nodes.push({ m, e }); }
     for (let i = 0; i < 16; i++) { const lo = i > 7, h = new THREE.Group(); h.rotation.set(lo ? Math.PI : 0, (i % 8) / 8 * TAU + (lo ? .39 : 0), 0); this.group.add(h); const m = this.mesh(G.g('petal', M.petal), h); const e = this.part(m, 12 / G.diff.hp, 6.4, { off: V(-13.5, 8.2, 0), score: 300, boom: 1.6 }); e.onDie = () => { m.visible = false; G.boom(e.pos, 1.7); }; this.pet.push({ m, e, h }); }
-    this.core = this.part(this.orb, 2000, 13, { score: 20000, mesh: null, lock: false }); this.core.onDie = () => this.die(5, () => 0); this.core.onHit = () => this.su.uHit.value = .5;
+    this.core = this.part(this.orb, 2500, 13, { score: 20000, mesh: null, lock: false }); this.core.onDie = () => this.die(5, () => 0); this.core.onHit = () => this.su.uHit.value = .5;
     this.b = [0, 1, 2, 3].map(() => this.newBeam(0xff8a30)); this.z = -420; this.ph = 0; this.op = 0;
   }
   enter() { this.active = true; this.group.visible = true; this.z = -520; }

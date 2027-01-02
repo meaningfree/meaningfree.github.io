@@ -123,6 +123,12 @@ export function torii() { // 雲から突き出す大鳥居。くぐれる幅 ±
   for (const sg of [1, -1]) { k.at(sg * 38, 92, 0, 0, sg * Math.PI / 2, 0).loft([{ z: -40, w: 9, h: 8 }, { z: 0, w: 9, h: 8, y: 1 }, { z: 26, w: 10, h: 8.5, y: 4.5 }, { z: 44, w: 11, h: 9, y: 10 }], V1, { ch: .2, flat: true }); k.at(sg * 38, 98.4, 0, 0, sg * Math.PI / 2, 0).loft([{ z: -40, w: 13, h: 4.4 }, { z: 0, w: 13, h: 4.4, y: 1 }, { z: 26, w: 14, h: 4.6, y: 4.5 }, { z: 47, w: 15, h: 5, y: 10.5 }], BK, { ch: .5, flat: true }); }
   return k.build();
 }
+export function gate(color) { // 加護の鳥居。くぐる幅 約5
+  const k = new Kit(), V1 = { c: 0xd23a1e, m: .15, r: .45 }, BK = { c: 0x1c1a20, m: .3, r: .5 }, GL = { c: color, m: 0, r: .5, g: 5 }, s = k.n;
+  k.at(2.9, -.3, 0, 0, 0, .05).cyl(.27, .33, 6.6, 14, V1); k.at(2.62, -.3, 0, 0, 0, .05).box(.07, 5.6, .12, GL); k.at(3.05, -3.5, 0).cyl(.48, .52, .5, 14, BK);
+  k.at(2.1, 3.5, 0, 0, Math.PI / 2, 0).loft([{ z: -2.1, w: .6, h: .5 }, { z: 0, w: .6, h: .5, y: .06 }, { z: 1.4, w: .64, h: .52, y: .25 }, { z: 2.3, w: .7, h: .56, y: .58 }], V1, { ch: .2, flat: true }); k.at(2.1, 3.86, 0, 0, Math.PI / 2, 0).loft([{ z: -2.1, w: .84, h: .26 }, { z: 0, w: .84, h: .26, y: .06 }, { z: 1.4, w: .88, h: .27, y: .25 }, { z: 2.5, w: .96, h: .3, y: .62 }], BK, { ch: .5, flat: true });
+  k.mirror(s); k.at(0, 2.3, 0).box(7, .42, .36, V1); k.at(0, 2.02, 0).box(5.2, .07, .14, GL); return k.build();
+}
 export function spire(seed) { // 岩峰: 縦に割れた岩柱に松がしがみつく
   const r = seeded(seed), SEG = 26, ROW = 34, g = new THREE.CylinderGeometry(1, 1, 170, SEG, ROW), p = g.attributes.position, ph = [...Array(8)].map(() => r() * TAU);
   const rad = (a, h) => { const base = 27 * Math.pow(1 - h, 1.5) + 7.5 - 4.5 * smoothstep(.9, 1, h), rib = Math.sin(a * 3 + ph[0]) * .16 + Math.sin(a * 7 + ph[1] + h * 2) * .1 + Math.sin(a * 13 + ph[2]) * .06, led = Math.sin(h * 19 + ph[3]) * .07 + Math.sin(h * 43 + a * 2 + ph[4]) * .045; return base * (1 + rib + led); };

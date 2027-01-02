@@ -91,7 +91,10 @@ class Audio {
   }
   ok(k, gap) { if (!this.ctx || this.ctx.state !== 'running') return 0; const t = this.ctx.currentTime; if (t - (this.last[k] ?? -9) < gap) return 0; this.last[k] = t; return t + .001; }
   // ---- 効果音 ----
-  shot() { const t = this.ok('shot', .05); if (!t) return; this._osc('square', rand(1250, 1400), t, .07, .055, this.sfx, { to: 320, lp: 5000 }); this._noi(t, .04, .07, this.sfx, { type: 'bandpass', f: 3800 }); }
+  shot(k = -1) {
+    if (k === 1) { const t = this.ok('shot', .1); if (t) { this._osc('sawtooth', 900, t, .2, .1, this.sfx, { to: 110, lp: 3200 }); this._osc('sine', 190, t, .16, .2, this.sfx, { to: 60 }); } return; }
+    if (k === 2) { const t = this.ok('shot', .06); if (t) { this._osc('square', rand(1900, 2500), t, .05, .035, this.sfx, { to: 500 }); this._noi(t, .05, .08, this.sfx, { type: 'bandpass', f: 5200, q: 2 }); } return; } const t = this.ok('shot', .05); if (!t) return; this._osc('square', rand(1250, 1400), t, .07, .055, this.sfx, { to: 320, lp: 5000 }); this._noi(t, .04, .07, this.sfx, { type: 'bandpass', f: 3800 }); }
+  bless() { const t = this.ok('bless', .3); if (!t) return; [62, 69, 74, 77, 81].forEach((n, i) => { this._osc('triangle', mtof(n), t + i * .07, .8, .15, this.sfx); this._osc('sine', mtof(n + 12), t + i * .07, .5, .06, this.sfx); }); this._noi(t, .9, .12, this.sfx, { type: 'highpass', f: 5000, a: .2 }); }
   hit() { const t = this.ok('hit', .05); if (!t) return; this._noi(t, .05, .12, this.sfx, { type: 'bandpass', f: rand(2400, 3600), q: 3 }); }
   lock(n) { const t = this.ok('lock', .03); if (!t) return; const f = mtof(76 + [0, 2, 4, 7, 9, 12, 14, 16][clamp(n - 1, 0, 7)]); this._osc('triangle', f, t, .16, .2, this.sfx); this._osc('sine', f * 2, t, .1, .08, this.sfx); }
   launch(n) { const t = this.ok('launch', .05); if (!t) return; this._osc('sawtooth', 300, t, .38, .2, this.sfx, { to: 1700, lp: 3500 }); this._noi(t, .5, .2 + n * .02, this.sfx, { type: 'bandpass', f: 700, to: 5200, q: 1.3 }); }

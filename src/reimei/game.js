@@ -17,6 +17,9 @@ const TYPES = {
   sentry: { geo: M.sentry, hp: 28, r: 4.2, score: 300, s: 1.2, boom: 1.4, spin: 1 }, missile: { geo: M.missile, hp: 2, r: 2, score: 50, s: 1, boom: .7 },
 };
 export const DIFF = [{ n: 'やさしい', dmg: .55, rate: 1.6, spd: .8, hp: .8 }, { n: 'ふつう', dmg: 1, rate: 1, spd: 1, hp: 1 }, { n: 'むずかしい', dmg: 1.35, rate: .68, spd: 1.2, hp: 1.2 }];
+// 鳥居の加護: くぐると主砲が変わる。同じものを重ねると強くなる（最大3）
+export const BLESS = [{ n: '散華', ch: '散', d: '広く散らす', css: '#ffc46a', c: 0xffa63a }, { n: '貫光', ch: '貫', d: '敵を貫く', css: '#ff9db8', c: 0xff5a86 }, { n: '雷鎖', ch: '雷', d: '次の敵へ連鎖', css: '#c9b4ff', c: 0x9a78ff }];
+for (const b of BLESS) b.col = C(b.c).multiplyScalar(1.3);
 const _a = V(), _b = V(), _c = V(), Z = V(0, 0, 0), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 
 export class Game {
@@ -56,10 +59,46 @@ export class Game {
   ndc(p, out = V()) { return out.copy(p).applyMatrix4(this.r2c); }
 
   reset() {
-    for (const e of this.targets || []) e.free?.(); this.boss?.dispose(); this.boss = null;
+    for (const e of this.targets || []) e.free?.(); this.closeGates(); this.arcs = []; this.boss?.dispose(); this.boss = null;
     this.targets = []; this.bul = []; this.shots = []; this.lasers = []; this.items = []; this.locks = []; this.rib?.clear(); for (const b of this.beams) b.mesh.visible = false;
-    Object.assign(this, { fireT: 0, lockT: 0, held: false, rollT: 0, rollCd: 0, burstT: 0, shake: 0, cine: null, script: null, wait: null, shocks: [], trails: null, dead: false, over: false, hurtFx: 0, white: 0, queue: [], flashT: 0, chain: 0, aimEnemy: null, popups: [] });
+    Object.assign(this, { fireT: 0, lockT: 0, held: false, rollT: 0, rollCd: 0, burstT: 0, shake: 0, cine: null, script: null, wait: null, shocks: [], trails: null, dead: false, over: false, hurtFx: 0, white: 0, queue: [], flashT: 0, aimEnemy: null, popups: [] });
     this.p = { pos: V(0, -2, 0), vel: V(), hp: 100, burst: 0, inv: 0, roll: 0, bank: 0, pitch: 0 }; this.ret = { x: 0, y: 0 }; this.stat = { score: 0, kills: 0, spawn: 0, hits: 0, maxLock: 0, graze: 0 }; this.pl.visible = true; this.post.u.uFade.value = 1; this.fade = 1; this.fadeTo = 0;
+  }
+  // ---- 鳥居の加護 ----
+  _gates() {
+    if (this.gm) return this.gm; return this.gm = BLESS.map((b, i) => {
+      const o = this.hull(this.g('gate' + i, () => M.gate(b.c))), cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d'); x.font = '800 190px "Shippori Mincho","Hiragino Mincho ProN",serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(0,0,0,.62)'; x.beginPath(); x.arc(128, 128, 122, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.fillText(b.ch, 128, 134);
+      const t = new THREE.CanvasTexture(cv), m = new THREE.Mesh(new THREE.PlaneGeometry(3.7, 3.7), new THREE.MeshBasicMaterial({ map: t, color: C(b.c).lerp(C(0xffffff), .25).multiplyScalar(2.6), transparent: true, depthWrite: false, fog: false })); m.position.y = -.5; m.renderOrder = 19; o.add(m); this.rig.add(o); o.visible = false; return o;
+    });
+  }
+  // 3つの鳥居を流す。戻り値は通過を待つ条件
+  openGates() {
+    const P = this.port ? [[-.47, .12], [.47, .12], [0, -.5]] : [[-.5, -.14], [0, -.14], [.5, -.14]], s = this.port ? .8 : 1.1, ord = [0, 1, 2].sort(() => Math.random() - .5);
+    this.gates = this._gates().map((mesh, k) => { const [x, y] = P[ord[k]]; mesh.scale.setScalar(s); mesh.visible = true; mesh.quaternion.identity(); return { k, mesh, pos: V(x * this.hw, y * this.hh, -230) }; }); this.dropLocks(); this.cancel(); audio.ui(1);
+    return () => !this.gates;
+  }
+  tickGates(dt) {
+    if (!this.gates) return; let best = null, bd = 1e9; const p = this.p.pos;
+    for (const g of this.gates) { g.pos.z += 62 * dt; g.mesh.position.copy(g.pos); g.mesh.position.y += Math.sin(this.t * 2 + g.k * 2) * .15; const d = Math.hypot(g.pos.x - p.x, (g.pos.y - p.y) * .8); if (d < bd) { bd = d; best = g; } if (Math.random() < dt * 22) this.fx.add(0, _a.copy(g.pos).add(_b.set(rand(-2.6, 2.6), rand(-3, 2.5), 0)), _c.set(0, rand(1, 4), 30), .7, BLESS[g.k].col, .35, .05); }
+    this.gateNear = bd < (this.port ? 4.6 : 5.6) ? best : null;
+    if (!this.gateDone && best.pos.z > 0) { this.gateDone = 1; if (this.gateNear && !this.dead) this.takeBless(best.k); }
+    if (best.pos.z > 24) this.closeGates();
+  }
+  closeGates() { for (const o of this.gm || []) o.visible = false; this.gates = null; this.gateDone = 0; this.gateNear = null; }
+  takeBless(k) {
+    const b = this.bless, B = BLESS[k], p = this.p; let extra = ''; if (b.k === k && b.lv >= 3) { p.hp = Math.min(100, p.hp + 25); p.burst = Math.min(100, p.burst + 40); extra = '機体を修復'; } else if (b.k === k) b.lv++; else { b.k = k; b.lv = Math.max(1, b.lv); }
+    audio.bless(); this.white = Math.max(this.white, .3); this.shock(p.pos, .9); for (let i = 0; i < 3; i++) this.fx.add(3, p.pos, Z, .5 + i * .15, B.col, 1, 7 + i * 5, 1, i * .07); for (let i = 0; i < 26; i++) this.fx.add(2, p.pos, V(rand(-26, 26), rand(-20, 26), rand(-10, 20)), .7, B.col, .2, .03, 1.5); this.ev.bless?.(B, b.lv, extra);
+  }
+  // 主砲。加護ごとに撃ち方が違う
+  fireMain() {
+    const { k, lv } = this.bless, muz = s => V(s * .36, -.24, -2.2).applyMatrix4(this.pl.matrix), col = k < 0 ? COL.shot : BLESS[k].col; audio.shot(k);
+    const add = (o, d, x) => this.shots.push({ p: o, d, t: 0, c: col, dmg: 1, w: .24, len: 2.9, life: .9, ...x }); const flash = o => this.fx.add(0, o, V(0, 0, -20), .05, k < 0 ? COL.blue : col, .55, .3);
+    if (k === 0) { const o = V(0, -.2, -2.4).applyMatrix4(this.pl.matrix), d = V().subVectors(this.aimP, o).normalize(), n = 3 + lv * 2; for (let i = 0; i < n; i++) { const a = i - (n - 1) / 2; add(o.clone(), d.clone().add(V(a * .042, (i % 2 ? .016 : -.016) * (a ? 1 : 0), 0)).normalize(), { dmg: .8, w: .2, len: 2, life: .5 }); } flash(o); return .1; }
+    if (k === 1) { const o = V(0, -.1, -3).applyMatrix4(this.pl.matrix); add(o, V().subVectors(this.aimP, o).normalize(), { dmg: 4.5 + lv * 2, w: .5 + lv * .12, len: 7, life: 1, hits: new Set() }); flash(o); this.fx.add(3, o, Z, .2, col, .3, 2); return .25; }
+    for (const s of [1, -1]) { const o = muz(s); add(o, V().subVectors(this.aimP, o).normalize(), k === 2 ? { dmg: .9, chain: lv } : {}); flash(o); } return k === 2 ? .088 : .078;
+  }
+  arcTo(from, n) { // 当たった敵から近い敵へ、稲妻が伝わる
+    const seen = new Set([from]); let a = from; for (let i = 0; i <= n; i++) { let b = null, bd = 46; for (const e of this.targets) if (e.alive && e.t >= 0 && !e.noHit && !seen.has(e) && e.pos.z < -8) { const d = e.pos.distanceTo(a.pos); if (d < bd) { bd = d; b = e; } } if (!b) return; seen.add(b); this.arcs.push({ a: a.pos.clone(), b: b.pos.clone(), t: .09 }); this.hitT(b, .8, 'shot'); this.fx.add(0, b.pos, Z, .12, BLESS[2].col, 2, .5); a = b; }
   }
   setLook(key) {
     const l = LOOKS[key]; this.sky.setLook(l); this.env?.dispose?.(); this.env = this.sky.makeEnv(); for (const m of this.mats) m.envMap = this.env, m.envMapIntensity = l.env;
@@ -69,16 +108,17 @@ export class Game {
     this.world.load(key, this.env);
   }
   title() { this.reset(); this.state = 'title'; this.setLook('dawn'); this.world.s = 120; this.world.speed = 52; audio.play('title', 1); this.pl.position.set(0, 0, 0); }
-  start(i, cp = 0, score = 0) {
-    this.reset(); this.stage = i; this.cp = cp; this.cpScore = score; this.stat.score = score; const S = STAGES[i]; this.S = S; this.setLook(S.look); this.state = 'play'; this.diff = DIFF[save.diff]; this.script = S.run(this, cp); this.wait = 0; if (cp) this.p.burst = 60;
+  start(i, cp = 0, score = 0, bless = null) {
+    this.reset(); this.bless = bless ? { ...bless } : { k: -1, lv: 0 }; this.cpBless = { ...this.bless }; if (!cp) this.startBless = { ...this.bless }; this.stage = i; this.cp = cp; this.cpScore = score; this.stat.score = score; const S = STAGES[i]; this.S = S; this.setLook(S.look); this.state = 'play'; this.diff = DIFF[save.diff]; this.script = S.run(this, cp); this.wait = 0; if (cp) this.p.burst = 60;
     this.warm(); this.ev.stage?.(i);
   }
   warm() { // 途中でカクつかないよう、使う形とシェーダーを先に一度描く
     const es = Object.keys(TYPES).map(k => this._mesh(k)); es.forEach((m, i) => { m.position.set((i - 2) * 6, 0, -60); m.visible = true; }); this.boss = this.S.boss(this); this.boss.group.visible = true; this.boss.group.position.set(0, 0, -200);
+    const gs = this._gates(); gs.forEach((o, i) => { o.visible = true; o.position.set(i * 9 - 9, 8, -50); });
     for (let i = 0; i < 6; i++) this.fx.add(i, V(0, 0, -30), Z, .05, COL.white, 1, 1); this.bolts.begin(); this.bolts.put(V(0, 0, -30), .1, V(0, 0, -1), 1, COL.shot); this.ebul.begin(); this.ebul.put(V(0, 0, -30), .1, Z, 0, COL.enemy);
-    this.view(0); this.render(); es.forEach((m, i) => { m.visible = false; this.pool[Object.keys(TYPES)[i]].push(m); }); this.boss.group.visible = false;
+    this.view(0); this.render(); for (const o of gs) o.visible = false; es.forEach((m, i) => { m.visible = false; this.pool[Object.keys(TYPES)[i]].push(m); }); this.boss.group.visible = false;
   }
-  checkpoint(n) { this.cp = n; this.cpScore = this.stat.score; }
+  checkpoint(n) { this.cp = n; this.cpScore = this.stat.score; this.cpBless = { ...this.bless }; }
 
   // ---- 敵 ----
   _mesh(type) { const p = this.pool[type] ||= []; let m = p.pop(); if (!m) { m = this.hull(this.g(type, TYPES[type].geo)); this.rig.add(m); } const u = m.material.userData.u; u.uFlashHit.value = 0; u.uHeat.value = 0; m.visible = true; return m; }
@@ -147,7 +187,7 @@ export class Game {
   tick(dtReal) {
     this.real += dtReal; if (this.slowT > 0) { this.slowT -= dtReal; if (this.slowT <= 0) this.slow = 1; } const dt = dtReal * this.slow; this.t += dt; shared.uFxTime.value = this.t;
     this.world.follow(dt); this.rig.updateMatrixWorld(true);
-    if (this.state === 'title') this.titleTick(dt); else { this.runScript(dt); this.player(dt); this.enemies(dt); this.boss?.active && this.boss.update(dt); this.weapons(dt); this.bullets(dt); this.pickups(dt); }
+    if (this.state === 'title') this.titleTick(dt); else { this.runScript(dt); this.player(dt); this.enemies(dt); this.boss?.active && this.boss.update(dt); this.weapons(dt); this.tickGates(dt); this.bullets(dt); this.pickups(dt); }
     this.view(dtReal); this.vfx(dt, dtReal);
   }
   titleTick(dt) { const a = this.t * .13; this.pl.position.set(Math.sin(this.t * .5) * .6, Math.sin(this.t * .7) * .4, 0); this.pl.rotation.set(Math.sin(this.t * .7 + 1) * .05, 0, Math.sin(this.t * .5) * .16); this.engine(dt); this.titleA = a; }
@@ -180,13 +220,14 @@ export class Game {
     if (best) { const t = best.pos.distanceTo(p.pos) / 330; this.aimP.lerp(_b.copy(best.pos).addScaledVector(best.vel || Z, t), .92); } this.aimEnemy = best;
     const hold = this.holding;
     if (hold && this.burstT <= 0) {
-      this.fireT -= dt; if (this.fireT <= 0) { this.fireT = Math.max(this.fireT + .078, 0); for (const s of [1, -1]) { const o = V(s * .36, -.24, -2.2).applyMatrix4(this.pl.matrix), d = _b.subVectors(this.aimP, o).normalize().clone(); this.shots.push({ p: o, d, t: 0 }); this.fx.add(0, o, V(0, 0, -20), .05, COL.blue, .55, .3); } audio.shot(); }
+      this.fireT -= dt; if (this.fireT <= 0) { this.fireT = Math.max(this.fireT + this.fireMain(), 0); }
       this.lockT -= dt; if (this.lockT <= 0 && this.locks.length < 8) { cand.sort((a, b) => a.locked - b.locked || a.nd - b.nd); const e = cand.find(e => e.locked < Math.min(8, Math.ceil(e.hp / 12))); if (e) { e.locked++; this.locks.push(e); e.lockAt = this.real; this.lockT = .1; audio.lock(this.locks.length); this.stat.maxLock = Math.max(this.stat.maxLock, this.locks.length); } }
     }
     for (let i = this.locks.length - 1; i >= 0; i--) { const e = this.locks[i]; if (!e.alive || !this.targets.includes(e) && !e.keep) { this.locks.splice(i, 1); } }
     if (this.held && !this.in.fire && this.locks.length) this.launch(); this.held = hold;
     // 自機の弾
-    this.bolts.begin(); for (const s of this.shots) { const sp = 330 * dt; s.t += dt; _a.copy(s.p); s.p.addScaledVector(s.d, sp); for (const e of this.targets) if (e.alive && e.t >= 0 && !e.noHit && segDist(e.pos, _a, s.p) < e.r + .5) { s.t = 9; this.hitT(e, 1, 'shot'); this.fx.add(0, _b.copy(s.p).lerp(e.pos, .3), Z, .12, COL.blue, 1.5, .5); this.fx.add(2, _b, V(rand(-22, 22), rand(-22, 22), rand(8, 30)), .22, COL.spark, .16, .03); break; } if (s.t < .9) this.bolts.put(s.p, .24, s.d, 2.9, COL.shot); } this.shots = this.shots.filter(s => s.t < .9);
+    this.bolts.begin(); for (const s of this.shots) { const sp = 330 * dt; s.t += dt; _a.copy(s.p); s.p.addScaledVector(s.d, sp); for (const e of this.targets) if (e.alive && e.t >= 0 && !e.noHit && !s.hits?.has(e) && segDist(e.pos, _a, s.p) < e.r + .25 + s.w) { s.hits ? s.hits.add(e) : s.t = 9; this.hitT(e, s.dmg, 'shot'); if (s.chain) this.arcTo(e, s.chain); this.fx.add(0, _b.copy(s.p).lerp(e.pos, .3), Z, .12, COL.blue, 1.5, .5); this.fx.add(2, _b, V(rand(-22, 22), rand(-22, 22), rand(8, 30)), .22, COL.spark, .16, .03); if (!s.hits) break; } if (s.t < s.life) this.bolts.put(s.p, s.w, s.d, s.len, s.c); } this.shots = this.shots.filter(s => s.t < s.life);
+    for (const q of this.arcs) { q.t -= dt; let u = q.a; for (let i = 1; i < 5; i++) { const v = q.a.clone().lerp(q.b, i / 4); if (i < 4) v.add(V(rand(-2.4, 2.4), rand(-2.4, 2.4), 0)); const d = v.clone().sub(u), l = d.length(); this.bolts.put(u.clone().addScaledVector(d, .5), .3, d.normalize(), l * .58, BLESS[2].col, 1.6); u = v; } } this.arcs = this.arcs.filter(q => q.t > 0);
     if (this.nz && this.pl.visible) { const k = 1 + (this.burstT > 0 ? .5 : 0) + (this.rollT > 0 ? .7 : 0), b = _b.set(0, 0, 1); for (const n of this.nz) { const l = (1.5 + Math.random() * .45) * k; this.bolts.put(_a.copy(n).addScaledVector(b, l * .75), .34, b, l, C(0x4fb4ff), 1.3); } }
     this.bolts.end(this.t); this.homing(dt); this.burstTick(dt);
   }

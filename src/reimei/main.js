@@ -14,6 +14,7 @@ const ev = {
   stage() { for (const k of ['say', 'hint', 'card', 'bname', 'warn']) $(k).classList.remove('on'); body.classList.remove('cine'); },
   card(s) { const e = $('card'); e.querySelector('span').textContent = s.no; e.querySelector('b').textContent = s.name; e.querySelector('i').textContent = s.en; flash(e, 'on', 3600); },
   hint(t) { $('hint').textContent = t; flash($('hint'), 'on', 6500); },
+  bless(b, lv, extra) { ev.hint(`${b.n} ${'ⅠⅡⅢ'[lv - 1]}　${extra || b.d}`); },
   say(w, t, d = 4200) { const e = $('say'); e.querySelector('b').textContent = w; e.querySelector('span').textContent = t; flash(e, 'on', d); audio.radio(); },
   warn() { flash($('warn'), 'on', 2400); }, bossName(n, s) { const e = $('bname'); e.querySelector('b').textContent = n; e.querySelector('span').textContent = s; flash(e, 'on', 3600); },
   cine(b) { body.classList.toggle('cine', b); }, heal() { }, burst() { }, boss2() { audio.intensity(2); },
@@ -26,7 +27,7 @@ const ev = {
     $('next').textContent = G.stage < 2 ? '次の章へ' : '夜明けへ'; show('result');
   },
 };
-function begin(i, cp = 0, score = 0) { audio.start(); audio.muffle(false); clearInput(); show(null); G.start(i, cp, score); }
+function begin(i, cp = 0, score = 0, bless) { audio.start(); audio.muffle(false); clearInput(); show(null); G.start(i, cp, score, bless); }
 function toTitle() { G.title(); audio.muffle(false); body.classList.remove('cine'); menu(); show('title'); }
 function menu() { $('diff').innerHTML = DIFF.map((d, i) => `<button data-d="${i}" aria-pressed="${i === save.diff}">${d.n}</button>`).join(''); $('chap').innerHTML = STAGES.map((s, i) => { const b = save.best[i + ':' + save.diff]; return `<button data-s="${i}" ${i < save.unlocked ? '' : 'disabled'}><small>${s.no}</small>${i < save.unlocked ? s.name : '未到達'}<em>${b ? b.toLocaleString() : ''}</em></button>`; }).join(''); }
 function pause(b) { if (b && mode === 'play' && !G.dead) { show('pause'); audio.suspend(true); } else if (!b && mode === 'pause') { audio.suspend(false); clearInput(); show(null); } }
@@ -59,7 +60,7 @@ function ui() {
   const click = (id, f) => $(id).addEventListener('click', () => { audio.unlock(); audio.ui(1); f(); });
   click('go', () => begin(0)); click('bChap', () => { menu(); show('chapters'); }); click('bSet', () => openSet('title')); click('chBack', () => show('title')); click('resume', () => pause(false)); click('pSet', () => openSet('pause'));
   for (const id of ['pQuit', 'dQuit', 'rQuit', 'eQuit']) click(id, () => { audio.suspend(false); toTitle(); });
-  click('pRetry', () => { audio.suspend(false); begin(G.stage); }); click('retry', () => begin(G.stage, G.cp, G.cpScore)); click('again', () => begin(G.stage)); click('next', () => { if (G.stage < 2) begin(G.stage + 1); else { G.title(); audio.play('clear', 1); show('ending'); } });
+  click('pRetry', () => { audio.suspend(false); begin(G.stage, 0, 0, G.startBless); }); click('retry', () => begin(G.stage, G.cp, G.cpScore, G.cpBless)); click('again', () => begin(G.stage, 0, 0, G.startBless)); click('next', () => { if (G.stage < 2) begin(G.stage + 1, 0, 0, G.bless); else { G.title(); audio.play('clear', 1); show('ending'); } });
   $('diff').addEventListener('click', e => { const d = e.target.dataset.d; if (d) { save.diff = +d; persist(); audio.start(); audio.ui(); menu(); } }); $('chap').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) { audio.start(); audio.ui(1); begin(+b.dataset.s); } });
   let back = 'title'; const openSet = b => { back = b; $('vol').value = save.vol * 100; $('mus').value = save.music * 100; $('qual').value = save.quality; $('shk').checked = save.shake; show('settings'); }; click('sBack', () => show(back));
   $('vol').oninput = e => { save.vol = e.target.value / 100; audio.volumes(); persist(); }; $('mus').oninput = e => { save.music = e.target.value / 100; audio.volumes(); persist(); }; $('qual').onchange = e => { save.quality = e.target.value; persist(); G.pickQuality(); G.sun.castShadow = G.r.shadowMap.enabled && G.q.tier > 1; G.resize(); }; $('shk').onchange = e => { save.shake = e.target.checked; persist(); };
@@ -71,6 +72,7 @@ function frame(now) {
   poll(dt); G.tick(dt); G.render(); hud.draw(dt); G.adapt(ms); const f = G.p.burst >= 100; if (f !== ui.f) { ui.f = f; $('bBurst').classList.toggle('full', f); } const g = Math.round(G.p.burst); if (g !== ui.g) { ui.g = g; $('bBurst').style.setProperty('--g', g + '%'); }
 }
 addEventListener('load', () => setTimeout(async () => {
+  await Promise.race([document.fonts.load('800 100px "Shippori Mincho"', '散貫雷').catch(() => { }), new Promise(r => setTimeout(r, 1500))]); // 鳥居の文字に使う
   try { G = new Game($('gl'), ev); } catch (e) { console.error(e); $('load').textContent = 'この端末では表示できません。WebGL 2 に対応したブラウザで開いてください。'; return; }
   hud = new Hud($('hud'), G); body.classList.toggle('touch', G.touch); bind(); ui(); if (dbg) window.__g = { G, hud, audio, begin, save, get mode() { return mode; } }; toTitle(); $('load').remove(); requestAnimationFrame(t => { last = t; frame(t); });
 }, 60));
