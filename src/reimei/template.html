@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>黎明航路</title>
+<meta name="claude:search" content="夜明けの雲海を飛ぶ3Dレールシューティングゲーム。白い機体を操り、撃ちながら最大8体をロックオンして誘導レーザーを放つ。雲海の大鳥居、嵐の水没都市、惑星をかこむ軌道環の全3章で、それぞれに巨大ボスがいる。スマホのタッチ、マウス、キーボード、ゲームパッドで遊べる。">
+<meta name="description" content="夜明けの雲海を飛ぶ3Dレールシューティング。全3章、巨大ボス3体。スマホでもPCでも遊べます。">
+<meta name="theme-color" content="#140f26">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@600;700;800&family=Shippori+Mincho:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{--ink:#fff6ea;--red:#ff4a30;--gold:#ffcf6a;--deep:#140f26;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--min:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--deep);color:var(--ink);font:500 16px/1.6 "Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.playing #hud{cursor:none}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;border:0;background:none;min-height:48px;padding:0}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#load{position:fixed;inset:0;display:grid;place-items:center;padding:30px;text-align:center;background:var(--deep);font-family:var(--min);font-size:20px;z-index:9}
+.screen{position:fixed;inset:0;padding:calc(28px + var(--st)) calc(28px + var(--sr)) calc(28px + var(--sb)) calc(28px + var(--sl));z-index:5;overflow:auto}
+.veil{display:grid;align-content:center;justify-items:center;background:rgba(16,11,32,.72)}
+.box{width:min(420px,100%)}
+h1,h2{font-family:var(--min);font-weight:800;margin:0;line-height:1.15}
+h2{font-size:38px;margin-bottom:14px}
+
+/* タイトル: 映画ポスターのように縦書きの題字 */
+#title{display:flex;justify-content:space-between;align-items:flex-end;flex-direction:row-reverse;background:linear-gradient(90deg,rgba(18,12,36,.5),transparent 45%)}
+#title h1{writing-mode:vertical-rl;align-self:flex-start;font-size:clamp(64px,15.5vh,148px);line-height:1;letter-spacing:.05em;text-shadow:0 2px 34px rgba(40,10,50,.55)}
+.menu{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:min(330px,62vw)}
+.menu p{margin:0 0 14px;text-shadow:0 1px 10px rgba(20,8,40,.9)}
+.big{font-family:var(--min);font-weight:800;font-size:34px;line-height:1.2;padding:10px 34px 12px;background:var(--red);color:#fff;clip-path:polygon(0 0,100% 0,calc(100% - 18px) 100%,0 100%);transition:padding .18s}
+.big:hover{padding-right:52px}
+.txt{font-size:18px;font-weight:700;text-shadow:0 1px 10px rgba(20,8,40,.9);padding:0 10px 0 0}.txt:hover,.txt:focus-visible{color:var(--gold)}
+#diff{display:flex;gap:18px;margin:8px 0 4px}#diff button{opacity:.72;border-bottom:3px solid transparent;text-shadow:0 1px 10px rgba(20,8,40,.9)}#diff button[aria-pressed=true]{opacity:1;font-weight:700;border-color:var(--red)}
+
+#chap{display:grid;gap:10px;margin-bottom:12px}#chap button{display:grid;grid-template-columns:1fr auto;align-items:end;text-align:left;font:800 27px/1.25 var(--min);padding:12px 18px 14px;background:rgba(255,246,234,.1)}#chap button:not(:disabled):hover{background:var(--red)}#chap button:disabled{opacity:.45;cursor:default}#chap small{grid-column:1/-1;font:500 14px/1.4 "Zen Kaku Gothic New",sans-serif}#chap em{font:700 18px "Saira Semi Condensed",sans-serif}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 26px;margin-top:22px}.acts .big{font-size:26px}
+dl{margin:18px 0 0}dl div{display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,246,234,.22);padding:7px 0}dd{margin:0;font:700 21px/1.4 "Saira Semi Condensed",sans-serif}
+.score{display:flex;align-items:center;gap:22px;margin-top:8px}#rank{font:800 104px/1 var(--min);color:var(--gold);min-width:84px;text-align:center}.score b{display:block;font:700 42px/1.1 "Saira Semi Condensed",sans-serif}
+label{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:54px}input[type=range]{width:180px;height:44px;accent-color:var(--red)}input[type=checkbox]{width:26px;height:26px;accent-color:var(--red)}select{background:#2b2344;border:0;min-height:44px;padding:0 12px;font-size:16px}
+#ending{display:grid;align-content:end;background:linear-gradient(0deg,rgba(18,12,36,.8),transparent 70%)}#ending p{font:700 clamp(19px,2.6vh + .6vw,27px)/2 var(--min);margin:0;text-shadow:0 1px 14px rgba(20,8,40,.9)}#ending p+p{margin-top:.8em}
+
+/* 戦闘中の字幕など */
+.over{position:fixed;left:0;right:0;pointer-events:none;opacity:0;transition:opacity .35s;z-index:3}.over.on{opacity:1}
+body:not(.playing) .over{opacity:0!important}
+body::before,body::after{content:"";position:fixed;left:0;right:0;height:0;background:#000;z-index:2;transition:height .7s cubic-bezier(.3,0,.1,1);pointer-events:none}body::before{top:0}body::after{bottom:0}body.cine.playing::before,body.cine.playing::after{height:9.5vh}
+#say{bottom:calc(64px + var(--sb));text-align:center;padding:0 24px;text-shadow:0 1px 3px #140f26,0 0 12px #140f26;font-size:18px;font-weight:700}#say b{color:var(--gold);margin-right:.8em;font-weight:700}
+#hint{top:21%;text-align:center;padding:0 20px}#hint:not(:empty){font-weight:700;font-size:17px;text-shadow:0 1px 3px #140f26,0 0 14px #140f26}
+#card{top:50%;transform:translateY(-50%);padding:0 7vw;text-shadow:0 2px 24px rgba(20,8,40,.8);transition-duration:.8s}#card span{display:block;font:700 20px/1.6 var(--min)}#card b{display:block;font:800 clamp(46px,9vw,104px)/1.15 var(--min)}#card i{font:600 18px "Saira Semi Condensed",sans-serif}
+#bname{bottom:15vh;text-align:right;padding:0 7vw;text-shadow:0 2px 24px rgba(20,8,40,.9);transition-duration:.6s}#bname b{display:block;font:800 clamp(36px,7vw,84px)/1.15 var(--min)}#bname span{font:700 18px var(--min)}
+#warn{top:50%;transform:translateY(-50%);background:var(--red);text-align:center;font:800 clamp(28px,6vw,58px)/1.9 var(--min);letter-spacing:.3em}#warn.on{animation:bl .6s steps(2,jump-none) infinite}@keyframes bl{0%{background:var(--red)}100%{background:#8d1a10}}
+.pad{position:fixed;z-index:4;display:none;border-radius:50%;place-items:center;font-weight:700;touch-action:none}.playing.touch:not(.cine) .pad{display:grid}
+#bRoll{right:calc(22px + var(--sr));bottom:calc(112px + var(--sb));width:76px;height:76px;background:rgba(20,14,44,.5);border:2px solid rgba(255,246,234,.75)}#bRoll:active{background:rgba(255,246,234,.4)}
+#bBurst{right:calc(92px + var(--sr));bottom:calc(34px + var(--sb));width:76px;height:76px;background:conic-gradient(#ffb13d var(--g,0%),rgba(255,246,234,.28) 0);isolation:isolate}#bBurst::before{content:"";position:absolute;inset:5px;border-radius:50%;background:#241a40;z-index:-1}#bBurst.full::before{background:#c8431d;animation:pu .7s infinite alternate}@keyframes pu{to{background:#ff8a2a}}
+#bPause{display:none;position:fixed;z-index:4;top:calc(8px + var(--st));right:calc(8px + var(--sr));width:52px;height:52px}.playing #bPause{display:grid;place-items:center}.playing.cine #bPause{opacity:.0}#bPause i{width:17px;height:20px;border:solid var(--ink);border-width:0 6px;filter:drop-shadow(0 0 4px #140f26)}
+@media(max-aspect-ratio:4/5){#title{background:linear-gradient(0deg,rgba(18,12,36,.66),transparent 55%)}#title h1{font-size:clamp(56px,10.5vh,92px)}#title{flex-direction:column;justify-content:space-between}#title .menu{align-self:flex-start;width:100%}#title h1{align-self:flex-end}#say{bottom:calc(206px + var(--sb));font-size:16px}#hint{top:25%}#hint:not(:empty){font-size:16px}}
+@media(max-height:480px){.screen{padding-top:calc(16px + var(--st));padding-bottom:calc(14px + var(--sb))}.menu{gap:0}.menu p{display:none}.big{font-size:27px}h2{font-size:28px;margin-bottom:6px}.veil{align-content:start}#say{bottom:calc(40px + var(--sb));font-size:16px;padding:0 190px}#rank{font-size:66px}dl{margin-top:4px}dl div{padding:2px 0}#result .box,#chapters .box{width:min(640px,100%)}#chap{grid-template-columns:repeat(3,1fr)}#chap button{font-size:20px}.acts{margin-top:10px}#bRoll{bottom:calc(96px + var(--sb))}#bBurst{bottom:calc(20px + var(--sb))}}
+@media(prefers-reduced-motion:reduce){#warn.on,#bBurst.full::before{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas><canvas id="hud" aria-label="ゲーム画面"></canvas>
+<div id="load">出航準備中</div>
+
+<main id="title" class="screen" hidden><h1>黎明航路</h1><div class="menu"><p>盗まれた夜明けを、取り返しに行く。</p><button class="big" id="go">出撃</button><div id="diff" role="group" aria-label="難しさ"></div><button class="txt" id="bChap">章をえらぶ</button><button class="txt" id="bSet">設定</button></div></main>
+<section id="chapters" class="screen veil" hidden><div class="box"><h2>章をえらぶ</h2><div id="chap"></div><button class="txt" id="chBack">もどる</button></div></section>
+<section id="settings" class="screen veil" hidden><div class="box"><h2>設定</h2><label>全体の音量<input type="range" id="vol" max="100"></label><label>音楽の音量<input type="range" id="mus" max="100"></label><label>画質<select id="qual"><option value="auto">自動</option><option value="low">軽い</option><option value="mid">標準</option><option value="high">高い</option></select></label><label>画面のゆれ<input type="checkbox" id="shk"></label><div class="acts"><button class="txt" id="sBack">もどる</button></div></div></section>
+<section id="pause" class="screen veil" hidden><div class="box"><h2>一時停止</h2><div class="acts"><button class="big" id="resume">つづける</button><button class="txt" id="pRetry">章のはじめから</button><button class="txt" id="pSet">設定</button><button class="txt" id="pQuit">タイトルへ</button></div></div></section>
+<section id="dead" class="screen veil" hidden><div class="box"><h2>撃墜された</h2><div>得点 <span id="dscore"></span></div><div id="dcp"></div><div class="acts"><button class="big" id="retry">再出撃</button><button class="txt" id="dQuit">タイトルへ</button></div></div></section>
+<section id="result" class="screen veil" hidden><div class="box"><div id="rname"></div><div class="score"><div id="rank"></div><div><b id="rscore"></b><span id="rbest"></span></div></div><dl id="rows"></dl><div class="acts"><button class="big" id="next"></button><button class="txt" id="again">もう一度</button><button class="txt" id="rQuit">タイトルへ</button></div></div></section>
+<section id="ending" class="screen" hidden><div><p>偽りの太陽は落ち、<br>百年ぶりの朝が、雲の海を染めていく。</p><p>白い翼は、光のほうへ。</p><div class="acts"><button class="big" id="eQuit">おわり</button></div></div></section>
+
+<div id="card" class="over"><span></span><b></b><i></i></div><div id="bname" class="over"><b></b><span></span></div><div id="warn" class="over">大型敵影接近</div><div id="hint" class="over" role="status"></div><div id="say" class="over" role="status"><b></b><span></span></div>
+<button id="bRoll" class="pad">回避</button><button id="bBurst" class="pad">暁砲</button><button id="bPause" aria-label="一時停止"><i></i></button>
+<script type="module">/*GAME*/</script>
+</body>
+</html>

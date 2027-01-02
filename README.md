@@ -18,6 +18,7 @@
 | `mine/index.html` | <https://meaningfree.github.io/mine/> |
 | `slide/index.html` | <https://meaningfree.github.io/slide/> |
 | `solitaire/index.html` | <https://meaningfree.github.io/solitaire/> |
+| `reimei/index.html` | <https://meaningfree.github.io/reimei/> |
 
 ## むげんワードル
 
@@ -266,6 +267,28 @@ python3 tools/make-slide.py slide/index.html
 
 ```sh
 python3 tools/make-solitaire.py solitaire/index.html
+```
+
+## 黎明航路
+
+盗まれた夜明けを取り返しに行く、3Dレールシューティング（WebGL 2 / three.js）。
+
+- 全3章（雲海の大鳥居 → 嵐の水没都市 → 惑星をかこむ軌道環）。各章に、部位を壊すと形態が変わる巨大ボス
+- 押している間は撃ちながら最大8体をロックオン、はなすと誘導レーザー。まとめて落とすほど得点が倍になる
+- 回避中は無敵で敵弾をはね返す。かすりや撃墜でゲージがたまり、満タンで「暁砲」
+- 操作: スマホは画面をなぞる＋「回避」「暁砲」ボタン / マウスは左長押し・右クリックで回避・E で暁砲 /
+  キーボードは矢印か WASD・スペース・シフト・E、P で一時停止 / ゲームパッド対応
+- 3段階の難しさ。撃墜されてもボス戦の直前から再出撃できる。記録と設定は端末に保存
+- 画像・3Dモデル・音声ファイルはなし。機体、地形、ボリューム雲、BGM、効果音をすべてコードで生成
+- 画質「自動」では、重い端末で解像度を下げて滑らかさを優先する
+
+### ファイル
+
+- `src/reimei/` — 生成元。`game.js`（本体）`stages.js`（台本）`bosses.js` `models.js`（形）`sky.js`（空と雲・章ごとの光）`post.js`（画面効果）`audio.js` `template.html`（画面）
+- `reimei/index.html` — 公開用の1ファイル版（自動生成。直接編集しない）
+
+```sh
+cd src/reimei && npm ci && npm run build
 ```
 
 ## GitHub Pages
